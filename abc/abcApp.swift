@@ -2,7 +2,7 @@
 //  abcApp.swift
 //  abc
 //
-//  Created by Ansis Atteka on 11/25/25.
+//  Created by Ansis Atteka on 10/11/25.
 //
 
 import SwiftUI
@@ -10,9 +10,11 @@ import SwiftData
 
 @main
 struct abcApp: App {
+    
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
-            Item.self,
+            Word.self,
+            WordSet.self
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
@@ -22,10 +24,10 @@ struct abcApp: App {
             fatalError("Could not create ModelContainer: \(error)")
         }
     }()
-
+    
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            MainView()
         }
         .modelContainer(sharedModelContainer)
     }

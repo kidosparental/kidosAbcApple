@@ -6,14 +6,144 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		910F03262ED63932009148B8 /* kidosAbcFmwrk.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 910F031E2ED63932009148B8 /* kidosAbcFmwrk.framework */; };
+		910F03272ED63932009148B8 /* kidosAbcFmwrk.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 910F031E2ED63932009148B8 /* kidosAbcFmwrk.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		910F03362ED63B3D009148B8 /* DeviceActivity.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 910F03352ED63B3D009148B8 /* DeviceActivity.framework */; };
+		910F033E2ED63B3D009148B8 /* deviceActivityMonitor.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 910F03332ED63B3D009148B8 /* deviceActivityMonitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		910F034A2ED63B9B009148B8 /* ManagedSettings.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 910F03492ED63B9B009148B8 /* ManagedSettings.framework */; };
+		910F03522ED63B9B009148B8 /* shieldAction.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 910F03482ED63B9B009148B8 /* shieldAction.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		910F035C2ED63BC4009148B8 /* ManagedSettings.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 910F03492ED63B9B009148B8 /* ManagedSettings.framework */; };
+		910F035E2ED63BC4009148B8 /* ManagedSettingsUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 910F035D2ED63BC4009148B8 /* ManagedSettingsUI.framework */; };
+		910F03662ED63BC4009148B8 /* shieldConfiguration.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 910F035B2ED63BC4009148B8 /* shieldConfiguration.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		910F03242ED63932009148B8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 910F02C82ED632B0009148B8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 910F031D2ED63932009148B8;
+			remoteInfo = kidosAbcFmwrk;
+		};
+		910F033C2ED63B3D009148B8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 910F02C82ED632B0009148B8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 910F03322ED63B3D009148B8;
+			remoteInfo = deviceActivityMonitor;
+		};
+		910F03502ED63B9B009148B8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 910F02C82ED632B0009148B8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 910F03472ED63B9B009148B8;
+			remoteInfo = shieldAction;
+		};
+		910F03642ED63BC4009148B8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 910F02C82ED632B0009148B8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 910F035A2ED63BC4009148B8;
+			remoteInfo = shieldConfiguration;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		910F032B2ED63932009148B8 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				910F03272ED63932009148B8 /* kidosAbcFmwrk.framework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		910F03432ED63B3D009148B8 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				910F033E2ED63B3D009148B8 /* deviceActivityMonitor.appex in Embed Foundation Extensions */,
+				910F03522ED63B9B009148B8 /* shieldAction.appex in Embed Foundation Extensions */,
+				910F03662ED63BC4009148B8 /* shieldConfiguration.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		910F02D02ED632B0009148B8 /* abc.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = abc.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		910F031E2ED63932009148B8 /* kidosAbcFmwrk.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = kidosAbcFmwrk.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		910F03332ED63B3D009148B8 /* deviceActivityMonitor.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = deviceActivityMonitor.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		910F03352ED63B3D009148B8 /* DeviceActivity.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = DeviceActivity.framework; path = System/Library/Frameworks/DeviceActivity.framework; sourceTree = SDKROOT; };
+		910F03482ED63B9B009148B8 /* shieldAction.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = shieldAction.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		910F03492ED63B9B009148B8 /* ManagedSettings.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ManagedSettings.framework; path = System/Library/Frameworks/ManagedSettings.framework; sourceTree = SDKROOT; };
+		910F035B2ED63BC4009148B8 /* shieldConfiguration.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = shieldConfiguration.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		910F035D2ED63BC4009148B8 /* ManagedSettingsUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ManagedSettingsUI.framework; path = Library/Frameworks/ManagedSettingsUI.framework; sourceTree = DEVELOPER_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		910F033F2ED63B3D009148B8 /* Exceptions for "deviceActivityMonitor" folder in "deviceActivityMonitor" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 910F03322ED63B3D009148B8 /* deviceActivityMonitor */;
+		};
+		910F03532ED63B9B009148B8 /* Exceptions for "shieldAction" folder in "shieldAction" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 910F03472ED63B9B009148B8 /* shieldAction */;
+		};
+		910F03672ED63BC4009148B8 /* Exceptions for "shieldConfiguration" folder in "shieldConfiguration" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 910F035A2ED63BC4009148B8 /* shieldConfiguration */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		910F02D22ED632B0009148B8 /* abc */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = abc;
+			sourceTree = "<group>";
+		};
+		910F031F2ED63932009148B8 /* kidosAbcFmwrk */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = kidosAbcFmwrk;
+			sourceTree = "<group>";
+		};
+		910F03372ED63B3D009148B8 /* deviceActivityMonitor */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				910F033F2ED63B3D009148B8 /* Exceptions for "deviceActivityMonitor" folder in "deviceActivityMonitor" target */,
+			);
+			path = deviceActivityMonitor;
+			sourceTree = "<group>";
+		};
+		910F034B2ED63B9B009148B8 /* shieldAction */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				910F03532ED63B9B009148B8 /* Exceptions for "shieldAction" folder in "shieldAction" target */,
+			);
+			path = shieldAction;
+			sourceTree = "<group>";
+		};
+		910F035F2ED63BC4009148B8 /* shieldConfiguration */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				910F03672ED63BC4009148B8 /* Exceptions for "shieldConfiguration" folder in "shieldConfiguration" target */,
+			);
+			path = shieldConfiguration;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -23,6 +153,39 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				910F03262ED63932009148B8 /* kidosAbcFmwrk.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		910F031B2ED63932009148B8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		910F03302ED63B3D009148B8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				910F03362ED63B3D009148B8 /* DeviceActivity.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		910F03452ED63B9B009148B8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				910F034A2ED63B9B009148B8 /* ManagedSettings.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		910F03582ED63BC4009148B8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				910F035C2ED63BC4009148B8 /* ManagedSettings.framework in Frameworks */,
+				910F035E2ED63BC4009148B8 /* ManagedSettingsUI.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -33,6 +196,11 @@
 			isa = PBXGroup;
 			children = (
 				910F02D22ED632B0009148B8 /* abc */,
+				910F031F2ED63932009148B8 /* kidosAbcFmwrk */,
+				910F03372ED63B3D009148B8 /* deviceActivityMonitor */,
+				910F034B2ED63B9B009148B8 /* shieldAction */,
+				910F035F2ED63BC4009148B8 /* shieldConfiguration */,
+				910F03342ED63B3D009148B8 /* Frameworks */,
 				910F02D12ED632B0009148B8 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,11 +209,35 @@
 			isa = PBXGroup;
 			children = (
 				910F02D02ED632B0009148B8 /* abc.app */,
+				910F031E2ED63932009148B8 /* kidosAbcFmwrk.framework */,
+				910F03332ED63B3D009148B8 /* deviceActivityMonitor.appex */,
+				910F03482ED63B9B009148B8 /* shieldAction.appex */,
+				910F035B2ED63BC4009148B8 /* shieldConfiguration.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
+		910F03342ED63B3D009148B8 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				910F03352ED63B3D009148B8 /* DeviceActivity.framework */,
+				910F03492ED63B9B009148B8 /* ManagedSettings.framework */,
+				910F035D2ED63BC4009148B8 /* ManagedSettingsUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
+
+/* Begin PBXHeadersBuildPhase section */
+		910F03192ED63932009148B8 /* Headers */ = {
+			isa = PBXHeadersBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXHeadersBuildPhase section */
 
 /* Begin PBXNativeTarget section */
 		910F02CF2ED632B0009148B8 /* abc */ = {
@@ -55,10 +247,16 @@
 				910F02CC2ED632B0009148B8 /* Sources */,
 				910F02CD2ED632B0009148B8 /* Frameworks */,
 				910F02CE2ED632B0009148B8 /* Resources */,
+				910F032B2ED63932009148B8 /* Embed Frameworks */,
+				910F03432ED63B3D009148B8 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				910F03252ED63932009148B8 /* PBXTargetDependency */,
+				910F033D2ED63B3D009148B8 /* PBXTargetDependency */,
+				910F03512ED63B9B009148B8 /* PBXTargetDependency */,
+				910F03652ED63BC4009148B8 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				910F02D22ED632B0009148B8 /* abc */,
@@ -69,6 +267,95 @@
 			productName = abc;
 			productReference = 910F02D02ED632B0009148B8 /* abc.app */;
 			productType = "com.apple.product-type.application";
+		};
+		910F031D2ED63932009148B8 /* kidosAbcFmwrk */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 910F03282ED63932009148B8 /* Build configuration list for PBXNativeTarget "kidosAbcFmwrk" */;
+			buildPhases = (
+				910F03192ED63932009148B8 /* Headers */,
+				910F031A2ED63932009148B8 /* Sources */,
+				910F031B2ED63932009148B8 /* Frameworks */,
+				910F031C2ED63932009148B8 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				910F031F2ED63932009148B8 /* kidosAbcFmwrk */,
+			);
+			name = kidosAbcFmwrk;
+			packageProductDependencies = (
+			);
+			productName = kidosAbcFmwrk;
+			productReference = 910F031E2ED63932009148B8 /* kidosAbcFmwrk.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+		910F03322ED63B3D009148B8 /* deviceActivityMonitor */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 910F03402ED63B3D009148B8 /* Build configuration list for PBXNativeTarget "deviceActivityMonitor" */;
+			buildPhases = (
+				910F032F2ED63B3D009148B8 /* Sources */,
+				910F03302ED63B3D009148B8 /* Frameworks */,
+				910F03312ED63B3D009148B8 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				910F03372ED63B3D009148B8 /* deviceActivityMonitor */,
+			);
+			name = deviceActivityMonitor;
+			packageProductDependencies = (
+			);
+			productName = deviceActivityMonitor;
+			productReference = 910F03332ED63B3D009148B8 /* deviceActivityMonitor.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		910F03472ED63B9B009148B8 /* shieldAction */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 910F03542ED63B9B009148B8 /* Build configuration list for PBXNativeTarget "shieldAction" */;
+			buildPhases = (
+				910F03442ED63B9B009148B8 /* Sources */,
+				910F03452ED63B9B009148B8 /* Frameworks */,
+				910F03462ED63B9B009148B8 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				910F034B2ED63B9B009148B8 /* shieldAction */,
+			);
+			name = shieldAction;
+			packageProductDependencies = (
+			);
+			productName = shieldAction;
+			productReference = 910F03482ED63B9B009148B8 /* shieldAction.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		910F035A2ED63BC4009148B8 /* shieldConfiguration */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 910F03682ED63BC4009148B8 /* Build configuration list for PBXNativeTarget "shieldConfiguration" */;
+			buildPhases = (
+				910F03572ED63BC4009148B8 /* Sources */,
+				910F03582ED63BC4009148B8 /* Frameworks */,
+				910F03592ED63BC4009148B8 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				910F035F2ED63BC4009148B8 /* shieldConfiguration */,
+			);
+			name = shieldConfiguration;
+			packageProductDependencies = (
+			);
+			productName = shieldConfiguration;
+			productReference = 910F035B2ED63BC4009148B8 /* shieldConfiguration.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -81,6 +368,18 @@
 				LastUpgradeCheck = 2610;
 				TargetAttributes = {
 					910F02CF2ED632B0009148B8 = {
+						CreatedOnToolsVersion = 26.1.1;
+					};
+					910F031D2ED63932009148B8 = {
+						CreatedOnToolsVersion = 26.1.1;
+					};
+					910F03322ED63B3D009148B8 = {
+						CreatedOnToolsVersion = 26.1.1;
+					};
+					910F03472ED63B9B009148B8 = {
+						CreatedOnToolsVersion = 26.1.1;
+					};
+					910F035A2ED63BC4009148B8 = {
 						CreatedOnToolsVersion = 26.1.1;
 					};
 				};
@@ -100,12 +399,44 @@
 			projectRoot = "";
 			targets = (
 				910F02CF2ED632B0009148B8 /* abc */,
+				910F031D2ED63932009148B8 /* kidosAbcFmwrk */,
+				910F03322ED63B3D009148B8 /* deviceActivityMonitor */,
+				910F03472ED63B9B009148B8 /* shieldAction */,
+				910F035A2ED63BC4009148B8 /* shieldConfiguration */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		910F02CE2ED632B0009148B8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		910F031C2ED63932009148B8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		910F03312ED63B3D009148B8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		910F03462ED63B9B009148B8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		910F03592ED63BC4009148B8 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -122,7 +453,58 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		910F031A2ED63932009148B8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		910F032F2ED63B3D009148B8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		910F03442ED63B9B009148B8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		910F03572ED63BC4009148B8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		910F03252ED63932009148B8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 910F031D2ED63932009148B8 /* kidosAbcFmwrk */;
+			targetProxy = 910F03242ED63932009148B8 /* PBXContainerItemProxy */;
+		};
+		910F033D2ED63B3D009148B8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 910F03322ED63B3D009148B8 /* deviceActivityMonitor */;
+			targetProxy = 910F033C2ED63B3D009148B8 /* PBXContainerItemProxy */;
+		};
+		910F03512ED63B9B009148B8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 910F03472ED63B9B009148B8 /* shieldAction */;
+			targetProxy = 910F03502ED63B9B009148B8 /* PBXContainerItemProxy */;
+		};
+		910F03652ED63BC4009148B8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 910F035A2ED63BC4009148B8 /* shieldConfiguration */;
+			targetProxy = 910F03642ED63BC4009148B8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		910F02DB2ED632B2009148B8 /* Debug */ = {
@@ -246,6 +628,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = abc/abc.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = F4BSZ5A7JP;
@@ -254,6 +637,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Kidos ABC & Parental Controls";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -274,13 +658,14 @@
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2,7";
+				TARGETED_DEVICE_FAMILY = "1,2";
 				XROS_DEPLOYMENT_TARGET = 26.1;
 			};
 			name = Debug;
@@ -290,6 +675,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = abc/abc.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = F4BSZ5A7JP;
@@ -298,6 +684,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Kidos ABC & Parental Controls";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -318,14 +705,285 @@
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2,7";
+				TARGETED_DEVICE_FAMILY = "1,2";
 				XROS_DEPLOYMENT_TARGET = 26.1;
+			};
+			name = Release;
+		};
+		910F03292ED63932009148B8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUILD_LIBRARY_FOR_DISTRIBUTION = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F4BSZ5A7JP;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				ENABLE_MODULE_VERIFIER = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				MODULE_VERIFIER_SUPPORTED_LANGUAGES = "objective-c objective-c++";
+				MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS = "gnu17 gnu++20";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kidosparental.kidosAbcFmwrk;
+				PRODUCT_NAME = "$(TARGET_NAME:c99extidentifier)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_INSTALL_MODULE = YES;
+				SWIFT_INSTALL_OBJC_HEADER = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+				VERSION_INFO_PREFIX = "";
+			};
+			name = Debug;
+		};
+		910F032A2ED63932009148B8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUILD_LIBRARY_FOR_DISTRIBUTION = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F4BSZ5A7JP;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				ENABLE_MODULE_VERIFIER = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				MODULE_VERIFIER_SUPPORTED_LANGUAGES = "objective-c objective-c++";
+				MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS = "gnu17 gnu++20";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kidosparental.kidosAbcFmwrk;
+				PRODUCT_NAME = "$(TARGET_NAME:c99extidentifier)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_INSTALL_MODULE = YES;
+				SWIFT_INSTALL_OBJC_HEADER = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+				VERSIONING_SYSTEM = "apple-generic";
+				VERSION_INFO_PREFIX = "";
+			};
+			name = Release;
+		};
+		910F03412ED63B3D009148B8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = deviceActivityMonitor/deviceActivityMonitor.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F4BSZ5A7JP;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = deviceActivityMonitor/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = deviceActivityMonitor;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kidosparental.abc.deviceActivityMonitor;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		910F03422ED63B3D009148B8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = deviceActivityMonitor/deviceActivityMonitor.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F4BSZ5A7JP;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = deviceActivityMonitor/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = deviceActivityMonitor;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kidosparental.abc.deviceActivityMonitor;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		910F03552ED63B9B009148B8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = shieldAction/shieldAction.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F4BSZ5A7JP;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = shieldAction/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = shieldAction;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kidosparental.abc.shieldAction;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		910F03562ED63B9B009148B8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = shieldAction/shieldAction.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F4BSZ5A7JP;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = shieldAction/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = shieldAction;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kidosparental.abc.shieldAction;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		910F03692ED63BC4009148B8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = shieldConfiguration/shieldConfiguration.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F4BSZ5A7JP;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = shieldConfiguration/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = shieldConfiguration;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kidosparental.abc.shieldConfiguration;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		910F036A2ED63BC4009148B8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = shieldConfiguration/shieldConfiguration.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F4BSZ5A7JP;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = shieldConfiguration/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = shieldConfiguration;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kidosparental.abc.shieldConfiguration;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
 		};
@@ -346,6 +1004,42 @@
 			buildConfigurations = (
 				910F02DE2ED632B2009148B8 /* Debug */,
 				910F02DF2ED632B2009148B8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		910F03282ED63932009148B8 /* Build configuration list for PBXNativeTarget "kidosAbcFmwrk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				910F03292ED63932009148B8 /* Debug */,
+				910F032A2ED63932009148B8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		910F03402ED63B3D009148B8 /* Build configuration list for PBXNativeTarget "deviceActivityMonitor" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				910F03412ED63B3D009148B8 /* Debug */,
+				910F03422ED63B3D009148B8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		910F03542ED63B9B009148B8 /* Build configuration list for PBXNativeTarget "shieldAction" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				910F03552ED63B9B009148B8 /* Debug */,
+				910F03562ED63B9B009148B8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		910F03682ED63BC4009148B8 /* Build configuration list for PBXNativeTarget "shieldConfiguration" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				910F03692ED63BC4009148B8 /* Debug */,
+				910F036A2ED63BC4009148B8 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
