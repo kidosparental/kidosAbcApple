@@ -14,7 +14,8 @@ struct abcApp: App {
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
             Word.self,
-            WordSet.self
+            QuizModule.self,
+            QuizExercise.self
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 

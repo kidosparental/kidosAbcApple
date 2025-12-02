@@ -37,7 +37,7 @@ struct MainView: View {
                     endRadius: 650
                 )
                 .ignoresSafeArea()
-                
+
                 VStack(spacing: 0) {
                     // 2. Top HUD (Score & Settings)
                     gameHUD
@@ -46,7 +46,7 @@ struct MainView: View {
                     
                     // 3. Main Activity Stage
                     activityStage
-                    
+
                     Spacer()
                     
                     // 4. Bottom Control Bar (Next/Retry)

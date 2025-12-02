@@ -13,7 +13,6 @@ import SwiftUI
 final class Word {
     var word: String
     var imageData: Data?
-    var wordSet: WordSet?
 
     init(word: String) {
         self.word = word

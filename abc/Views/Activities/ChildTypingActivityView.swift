@@ -7,6 +7,7 @@
 //
 import SwiftUI
 import SwiftData
+import AVFoundation
 
 // MARK: - Model
 struct DraggableLetter: Identifiable, Equatable {
@@ -37,20 +38,43 @@ struct ChildTypingActivityView: View {
     
     // Stores the screen location (frame) of every slot
     @State private var dropZones: [Int: CGRect] = [:]
+    
+    // Track which slot is being hovered over
+    @State private var hoveredSlotIndex: Int?
+    
+    // Track current drag location
+    @State private var currentDragLocation: CGPoint?
+    
+    // Success state
+    @State private var showSuccess = false
+    
+    // Text-to-speech
+    private let speechSynthesizer = AVSpeechSynthesizer()
 
     // MARK: - View Body
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                // This wrapper is crucial to define the coordinate space for the whole screen
+                // Background gradient - warm brown tones
+                LinearGradient(
+                    colors: [Color(hex: "3E2723"), Color(hex: "1B0000")],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .ignoresSafeArea()
+                
+                // Main content
                 if verticalSizeClass == .compact {
                     landscapeLayout(size: geo.size)
                 } else {
                     portraitLayout(size: geo.size)
                 }
+                
+                // Success overlay
+                if showSuccess {
+                    SuccessOverlay()
+                }
             }
-            // Define coordinate space for dragging math on the OUTERMOST container
-            // so it works regardless of layout changes
             .coordinateSpace(name: "GameArea")
             .onPreferenceChange(DropZonePreferenceKey.self) { preferences in
                 self.dropZones = preferences
@@ -63,12 +87,19 @@ struct ChildTypingActivityView: View {
     
     // 📱 Portrait: Everything stacked vertically
     func portraitLayout(size: CGSize) -> some View {
-        VStack(spacing: 20) {
-            KidosImage(data: $word.imageData)
-                .aspectRatio(contentMode: .fit) // 1. Maintain the aspect ratio
-                .frame(maxWidth: .infinity)     // 2. Try to fill width first
-                .frame(maxHeight: size.height * 0.4) // 3. But stop growing if you hit 40% height
+        VStack(spacing: 30) {
+            // Image with speaker button
+            ZStack(alignment: .topTrailing) {
+                KidosImage(data: $word.imageData)
+
+                // Speaker button
+                SpeakerButton {
+                    speakWord()
+                }
                 .padding()
+            }
+            .padding(.horizontal)
+            .padding(.top, 20)
 
             Spacer()
             
@@ -77,24 +108,38 @@ struct ChildTypingActivityView: View {
             Spacer()
             
             dragArea
-                .padding(.bottom, 20)
+                .padding(.bottom, 30)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     
     // 📺 Landscape: Image Left, Interactive Elements Right
     func landscapeLayout(size: CGSize) -> some View {
-        HStack(spacing: 20) {
-            // Left: Image (Wrapped in a VStack with a Spacer to push it to the top)
+        HStack(spacing: 30) {
+            // Left: Image with speaker button
             VStack {
-                KidosImage(data: $word.imageData)
-                    .frame(width: size.width * 0.45) // Take 45% of width
-                    //.padding()
+                ZStack(alignment: .topTrailing) {
+                    KidosImage(data: $word.imageData)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: size.width * 0.4)
+                        .background(
+                            RoundedRectangle(cornerRadius: 20)
+                                .fill(Color(hex: "5D4037").opacity(0.4))
+                                .shadow(color: .black.opacity(0.5), radius: 15, x: 0, y: 8)
+                        )
+                    
+                    // Speaker button
+                    SpeakerButton {
+                        speakWord()
+                    }
+                    .padding()
+                }
+                .padding()
                 Spacer()
             }
             
-            // Right: Letters & Drop Zones (Centered vertically)
-            VStack(spacing: 20) {
+            // Right: Letters & Drop Zones
+            VStack(spacing: 30) {
                 Spacer()
                 
                 dropArea
@@ -106,61 +151,86 @@ struct ChildTypingActivityView: View {
                 Spacer()
             }
             .frame(maxWidth: .infinity)
+            .padding(.trailing)
         }
-        //.padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: - Child Views
     
     private var dropArea: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             ForEach(0..<slots.count, id: \.self) { index in
                 ZStack {
                     // The Visual Slot Background
-                    SlotBackgroundView()
-                        // Capture the frame of this slot
-                        .background(GeometryReader { geo in
-                            Color.clear.preference(
-                                key: DropZonePreferenceKey.self,
-                                value: [index: geo.frame(in: .named("GameArea"))]
-                            )
-                        })
+                    SlotBackgroundView(
+                        isHighlighted: hoveredSlotIndex == index,
+                        hasLetter: slots[index] != nil
+                    )
+                    .background(GeometryReader { geo in
+                        Color.clear.preference(
+                            key: DropZonePreferenceKey.self,
+                            value: [index: geo.frame(in: .named("GameArea"))]
+                        )
+                    })
                     
                     // If there is a letter here, show it and make it draggable
                     if let letter = slots[index] {
-                        DraggableLetterItem(letter: letter) { dragLocation, droppedLetter in
-                            handleDragEnd(letter: droppedLetter, location: dragLocation, originalSlotIndex: index)
-                        }
+                        DraggableLetterItem(
+                            letter: letter,
+                            onDragChanged: { location in
+                                handleDragChanged(location: location)
+                            },
+                            onDragEnd: { dragLocation, droppedLetter in
+                                handleDragEnd(letter: droppedLetter, location: dragLocation, originalSlotIndex: index)
+                            }
+                        )
                     }
                 }
-                .frame(width: 60, height: 60)
-                .zIndex(1)
+                .frame(width: 70, height: 80)
+                .animation(.spring(response: 0.3, dampingFraction: 0.7), value: hoveredSlotIndex)
             }
         }
+        .padding()
+        .background(
+            RoundedRectangle(cornerRadius: 20)
+                .fill(Color(hex: "4E342E").opacity(0.6))
+                .shadow(color: .black.opacity(0.3), radius: 15, x: 0, y: 8)
+        )
     }
     
     private var dragArea: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             ForEach(allLetters) { letter in
                 if !letter.isPlaced {
-                    DraggableLetterItem(letter: letter) { dragLocation, droppedLetter in
-                        handleDragEnd(letter: droppedLetter, location: dragLocation, originalSlotIndex: nil)
-                    }
-                    .zIndex(100)
+                    DraggableLetterItem(
+                        letter: letter,
+                        onDragChanged: { location in
+                            handleDragChanged(location: location)
+                        },
+                        onDragEnd: { dragLocation, droppedLetter in
+                            handleDragEnd(letter: droppedLetter, location: dragLocation, originalSlotIndex: nil)
+                        }
+                    )
+                    .transition(.scale.combined(with: .opacity))
                 } else {
                     // Invisible placeholder to keep layout stable
-                    Color.clear.frame(width: 60, height: 60)
+                    Color.clear
+                        .frame(width: 70, height: 80)
                 }
             }
         }
         .padding()
-        .frame(height: 80)
         .background(
-            RoundedRectangle(cornerRadius: 15)
-                .fill(Color.gray.opacity(0.1))
+            RoundedRectangle(cornerRadius: 20)
+                .fill(Color(hex: "6D4C41").opacity(0.4))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20)
+                        .strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
+                        .foregroundColor(Color(hex: "D7CCC8").opacity(0.5))
+                )
+                .shadow(color: .black.opacity(0.2), radius: 10, x: 0, y: 5)
         )
-        .zIndex(10)
     }
     
     // MARK: - Game Logic
@@ -171,12 +241,37 @@ struct ChildTypingActivityView: View {
         slots = Array(repeating: nil, count: targetWord.count)
     }
     
+    /// Track drag location to highlight slots
+    private func handleDragChanged(location: CGPoint) {
+        currentDragLocation = location
+        
+        // Find which slot is being hovered
+        if let targetIndex = dropZones.first(where: { $0.value.contains(location) })?.key {
+            if hoveredSlotIndex != targetIndex {
+                hoveredSlotIndex = targetIndex
+                // Light haptic feedback when hovering over a new slot
+                let generator = UIImpactFeedbackGenerator(style: .light)
+                generator.impactOccurred()
+            }
+        } else {
+            hoveredSlotIndex = nil
+        }
+    }
+    
     /// Core logic detecting where the finger was released
     private func handleDragEnd(letter: DraggableLetter, location: CGPoint, originalSlotIndex: Int?) {
+        // Clear hover state
+        hoveredSlotIndex = nil
+        currentDragLocation = nil
+        
         // Check if drop location is inside any slot rect
         if let targetIndex = dropZones.first(where: { $0.value.contains(location) })?.key {
             
-            withAnimation(.spring()) {
+            // Medium haptic feedback for successful drop
+            let generator = UIImpactFeedbackGenerator(style: .medium)
+            generator.impactOccurred()
+            
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
                 // 1. If moving from one slot to another, clear old slot
                 if let oldIndex = originalSlotIndex {
                     slots[oldIndex] = nil
@@ -199,14 +294,13 @@ struct ChildTypingActivityView: View {
             }
         } else {
             // Dropped in empty space
-            withAnimation(.spring()) {
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
                 if let oldIndex = originalSlotIndex {
                     slots[oldIndex] = nil
                     if let mainIndex = allLetters.firstIndex(where: { $0.id == letter.id }) {
                         allLetters[mainIndex].isPlaced = false
                     }
                 }
-                // If dragged from pool and dropped in empty space, it snaps back automatically
             }
         }
         
@@ -220,13 +314,42 @@ struct ChildTypingActivityView: View {
             return
         }
 
-        withAnimation(.spring()) {
-            if currentWord == targetWord {
+        if currentWord == targetWord {
+            // Success haptic
+            let generator = UINotificationFeedbackGenerator()
+            generator.notificationOccurred(.success)
+            
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+                showSuccess = true
+            }
+            
+            // Delay callback to show success animation
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                 finishCB(100)
-            } else {
-                finishCB(0)
             }
         }
+    }
+    
+    // MARK: - Text to Speech
+    private func speakWord() {
+        // Stop any ongoing speech
+        if speechSynthesizer.isSpeaking {
+            speechSynthesizer.stopSpeaking(at: .immediate)
+        }
+        
+        // Create utterance with the word
+        let utterance = AVSpeechUtterance(string: word.word)
+        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
+        utterance.rate = 0.4 // Slower speed for children
+        utterance.pitchMultiplier = 1.1 // Slightly higher pitch
+        utterance.volume = 1.0
+        
+        // Speak
+        speechSynthesizer.speak(utterance)
+        
+        // Haptic feedback
+        let generator = UIImpactFeedbackGenerator(style: .light)
+        generator.impactOccurred()
     }
 }
 
@@ -235,26 +358,40 @@ struct ChildTypingActivityView: View {
 /// Wrapper for drag logic
 struct DraggableLetterItem: View {
     let letter: DraggableLetter
+    var onDragChanged: (CGPoint) -> Void
     var onDragEnd: (CGPoint, DraggableLetter) -> Void
 
     @State private var offset: CGSize = .zero
     @State private var isDragging: Bool = false
+    
+    private let dragScale: CGFloat = 1.15
 
     var body: some View {
-        LetterView(letter: letter)
-            .offset(offset)
-            .scaleEffect(isDragging ? 1.0 : 1.0) // Slightly larger when dragging
-            .shadow(radius: isDragging ? 10 : 3)
+        LetterView(letter: letter, isDragging: isDragging)
+            .offset(x: offset.width / dragScale, y: offset.height / dragScale)
+            .scaleEffect(isDragging ? dragScale : 1.0)
+            .shadow(color: .black.opacity(isDragging ? 0.3 : 0.1), radius: isDragging ? 15 : 5, x: 0, y: isDragging ? 8 : 3)
+            .zIndex(isDragging ? 1000 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isDragging)
             .gesture(
                 DragGesture(coordinateSpace: .named("GameArea"))
                     .onChanged { value in
-                        isDragging = true
+                        if !isDragging {
+                            isDragging = true
+                            let generator = UIImpactFeedbackGenerator(style: .light)
+                            generator.impactOccurred()
+                        }
+                        
+                        // Set offset directly from translation
                         offset = value.translation
+                        onDragChanged(value.location)
                     }
                     .onEnded { value in
                         isDragging = false
                         onDragEnd(value.location, letter)
-                        offset = .zero
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                            offset = .zero
+                        }
                     }
             )
     }
@@ -262,23 +399,173 @@ struct DraggableLetterItem: View {
 
 struct LetterView: View {
     let letter: DraggableLetter
+    var isDragging: Bool = false
 
     var body: some View {
-        Text(letter.text)
-            .font(.largeTitle)
-            .fontWeight(.bold)
-            .foregroundColor(.black)
-            .frame(width: 60, height: 60)
-            .background(Color.yellow)
-            .cornerRadius(10)
-            .shadow(radius: 1)
+        ZStack {
+            // Background with warm gradient
+            RoundedRectangle(cornerRadius: 15)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(hex: "D7CCC8"), Color(hex: "BCAAA4")],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            
+            // Border
+            RoundedRectangle(cornerRadius: 15)
+                .strokeBorder(Color(hex: "8D6E63").opacity(0.8), lineWidth: 2)
+            
+            // Letter text - dark brown
+            Text(letter.text)
+                .font(.system(size: 36, weight: .bold, design: .rounded))
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [Color(hex: "3E2723"), Color(hex: "4E342E")],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+        }
+        .frame(width: 70, height: 80)
     }
 }
 
 struct SlotBackgroundView: View {
+    var isHighlighted: Bool = false
+    var hasLetter: Bool = false
+    
     var body: some View {
-        RoundedRectangle(cornerRadius: 10)
-            .strokeBorder(Color.brown, lineWidth: 2)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Color.brown.opacity(0.1)))
+        ZStack {
+            // Background
+            RoundedRectangle(cornerRadius: 15)
+                .fill(
+                    isHighlighted
+                    ? Color(hex: "81C784").opacity(0.5) // Lighter green for dark mode
+                    : Color(hex: "5D4037").opacity(hasLetter ? 0.3 : 0.6)
+                )
+            
+            // Border
+            RoundedRectangle(cornerRadius: 15)
+                .strokeBorder(
+                    isHighlighted
+                    ? Color(hex: "66BB6A").opacity(0.9)
+                    : Color(hex: "A1887F").opacity(0.6),
+                    lineWidth: isHighlighted ? 3 : 2
+                )
+            
+            // Highlight glow effect
+            if isHighlighted {
+                RoundedRectangle(cornerRadius: 15)
+                    .stroke(Color(hex: "81C784").opacity(0.7), lineWidth: 6)
+                    .blur(radius: 4)
+            }
+        }
+        .scaleEffect(isHighlighted ? 1.05 : 1.0)
+    }
+}
+
+// MARK: - Success Overlay
+struct SuccessOverlay: View {
+    @State private var scale: CGFloat = 0.5
+    @State private var opacity: Double = 0
+    
+    var body: some View {
+        ZStack {
+            // Semi-transparent dark background
+            Color.black.opacity(0.7)
+                .ignoresSafeArea()
+            
+            VStack(spacing: 20) {
+                // Success icon
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 80))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Color(hex: "81C784"), Color(hex: "66BB6A")],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .shadow(color: Color(hex: "66BB6A").opacity(0.5), radius: 20)
+                
+                Text("Great Job!")
+                    .font(.system(size: 48,   weight: .bold, design: .rounded))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Color(hex: "FFCC80"), Color(hex: "FFB74D")],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .shadow(color: Color(hex: "FF9800").opacity(0.5), radius: 10)
+            }
+            .scaleEffect(scale)
+            .opacity(opacity)
+        }
+        .onAppear {
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.6)) {
+                scale = 1.0
+                opacity = 1.0
+            }
+        }
+    }
+}
+
+// MARK: - Speaker Button
+struct SpeakerButton: View {
+    let action: () -> Void
+    @State private var isPressed = false
+    
+    var body: some View {
+        Button(action: {
+            action()
+        }) {
+            ZStack {
+                // Background circle
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(hex: "FFCC80"), Color(hex: "FFB74D")],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 56, height: 56)
+                
+                // Border
+                Circle()
+                    .strokeBorder(Color(hex: "FF9800").opacity(0.6), lineWidth: 2)
+                    .frame(width: 56, height: 56)
+                
+                // Speaker icon
+                Image(systemName: "speaker.wave.3.fill")
+                    .font(.system(size: 24))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Color(hex: "3E2723"), Color(hex: "5D4037")],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+            }
+            .scaleEffect(isPressed ? 0.9 : 1.0)
+            .shadow(color: .black.opacity(0.4), radius: 8, x: 0, y: 4)
+        }
+        .buttonStyle(PlainButtonStyle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    withAnimation(.spring(response: 0.2, dampingFraction: 0.6)) {
+                        isPressed = true
+                    }
+                }
+                .onEnded { _ in
+                    withAnimation(.spring(response: 0.2, dampingFraction: 0.6)) {
+                        isPressed = false
+                    }
+                }
+        )
     }
 }

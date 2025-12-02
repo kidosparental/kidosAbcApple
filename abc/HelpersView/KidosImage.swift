@@ -9,6 +9,7 @@ import SwiftUI
 
 struct KidosImage: View {
     @Binding var data: Data?
+
     var body: some View {
         if let data = data {
 #if canImport(UIKit)

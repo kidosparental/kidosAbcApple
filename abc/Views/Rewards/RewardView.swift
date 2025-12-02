@@ -12,9 +12,42 @@ import ManagedSettings
 import kidosAbcFmwrk
 
 struct RewardView: View {
-    @Environment(\.dismiss) var dismiss
-    @Environment(\.verticalSizeClass) var verticalSizeClass
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @AppStorage("points") private var points: Int = 2500
+    
+    @State private var showingConfirmation = false
+    @State private var selectedRedemption: RedemptionOption?
+    @State private var showingError = false
+    @State private var errorMessage = ""
+    
+    // MARK: - Redemption Options
+    private let redemptionOptions = [
+        RedemptionOption(
+            id: "quick-break",
+            title: "Quick Break",
+            duration: "15 Minutes",
+            cost: 900,
+            icon: "cup.and.saucer.fill",
+            gradient: LinearGradient(
+                colors: [.orange, .yellow],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+        ),
+        RedemptionOption(
+            id: "deep-dive",
+            title: "Deep Dive",
+            duration: "30 Minutes",
+            cost: 1800,
+            icon: "gamecontroller.fill",
+            gradient: LinearGradient(
+                colors: [Color(hex: "FF4500"), Color(hex: "C71585")],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+        )
+    ]
     
     var body: some View {
         ZStack {
@@ -112,26 +145,14 @@ struct RewardView: View {
                     // B. Redemption Cards
                     ScrollView {
                         VStack(spacing: 16) {
-                            RedemptionCard(
-                                title: "Quick Break",
-                                duration: "15 Minutes",
-                                cost: 900,
-                                icon: "cup.and.saucer.fill",
-                                userPoints: points,
-                                gradient: LinearGradient(colors: [Color.orange, Color.yellow], startPoint: .leading, endPoint: .trailing)
-                            ) {
-                                handleRedemption(cost: 900)
-                            }
-                            
-                            RedemptionCard(
-                                title: "Deep Dive",
-                                duration: "30 Minutes",
-                                cost: 1800,
-                                icon: "gamecontroller.fill",
-                                userPoints: points,
-                                gradient: LinearGradient(colors: [Color(hex: "FF4500"), Color(hex: "C71585")], startPoint: .leading, endPoint: .trailing)
-                            ) {
-                                handleRedemption(cost: 1800)
+                            ForEach(redemptionOptions) { option in
+                                RedemptionCard(
+                                    option: option,
+                                    userPoints: points
+                                ) {
+                                    selectedRedemption = option
+                                    showingConfirmation = true
+                                }
                             }
                             
                             // Extra padding at bottom so last card isn't hidden by safe area
@@ -150,39 +171,76 @@ struct RewardView: View {
                 }
             }
         }
+        .confirmationDialog(
+            "Redeem Reward",
+            isPresented: $showingConfirmation,
+            presenting: selectedRedemption
+        ) { option in
+            Button("Redeem \(option.cost) points") {
+                handleRedemption(option: option)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { option in
+            Text("Are you sure you want to redeem \(option.title) for \(option.duration)?")
+        }
+        .alert("Error", isPresented: $showingError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage)
+        }
     }
     
     // MARK: - Logic
-    func handleRedemption(cost: Int) {
-        guard points >= cost else { return }
+    private func handleRedemption(option: RedemptionOption) {
+        guard points >= option.cost else {
+            errorMessage = "Not enough points to redeem this reward."
+            showingError = true
+            return
+        }
+        
+        guard let selection = getSavedSelection() else {
+            errorMessage = "No app selection found. Please configure your rewards first."
+            showingError = true
+            return
+        }
         
         // Haptic Feedback
         let impactMed = UIImpactFeedbackGenerator(style: .medium)
         impactMed.impactOccurred()
         
-        withAnimation {
-            points -= cost
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+            points -= option.cost
         }
         
-        if let selection = getSavedSelection() {
-            clearAllRestrictions()
-            startMonitoring(selection: selection)
+        clearAllRestrictions()
+        startMonitoring(selection: selection)
+        
+        // Provide success feedback
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            let successGenerator = UINotificationFeedbackGenerator()
+            successGenerator.notificationOccurred(.success)
         }
     }
 }
 
-// MARK: - Modern Card Component
-struct RedemptionCard: View {
+// MARK: - Redemption Option Model
+struct RedemptionOption: Identifiable {
+    let id: String
     let title: String
     let duration: String
     let cost: Int
     let icon: String
-    let userPoints: Int
     let gradient: LinearGradient
+}
+
+// MARK: - Modern Card Component
+struct RedemptionCard: View {
+    let option: RedemptionOption
+    let userPoints: Int
     let action: () -> Void
     
-    var isAffordable: Bool {
-        userPoints >= cost
+    private var isAffordable: Bool {
+        userPoints >= option.cost
     }
     
     var body: some View {
@@ -191,21 +249,21 @@ struct RedemptionCard: View {
                 // Icon Box
                 ZStack {
                     RoundedRectangle(cornerRadius: 16)
-                        .fill(gradient.opacity(isAffordable ? 0.2 : 0.1))
+                        .fill(option.gradient.opacity(isAffordable ? 0.2 : 0.1))
                         .frame(width: 60, height: 60)
                     
-                    Image(systemName: icon)
+                    Image(systemName: option.icon)
                         .font(.system(size: 24))
-                        .foregroundStyle(isAffordable ? gradient : LinearGradient(colors: [SleepTheme.textSecondary], startPoint: .top, endPoint: .bottom))
+                        .foregroundStyle(isAffordable ? option.gradient : LinearGradient(colors: [SleepTheme.textSecondary], startPoint: .top, endPoint: .bottom))
                 }
                 
                 // Text Details
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
+                    Text(option.title)
                         .font(.system(.headline, design: .rounded))
                         .foregroundColor(isAffordable ? SleepTheme.textPrimary : SleepTheme.textSecondary)
                     
-                    Text(duration)
+                    Text(option.duration)
                         .font(.caption)
                         .foregroundColor(SleepTheme.textSecondary)
                 }
@@ -217,7 +275,7 @@ struct RedemptionCard: View {
                     HStack(spacing: 2) {
                         Image(systemName: "star.circle.fill")
                             .font(.caption2)
-                        Text("\(cost)")
+                        Text("\(option.cost)")
                             .fontWeight(.bold)
                     }
                     .foregroundColor(isAffordable ? .orange : SleepTheme.textSecondary.opacity(0.5))
@@ -252,6 +310,8 @@ struct RedemptionCard: View {
         }
         .disabled(!isAffordable)
         .buttonStyle(BouncyButtonStyle())
+        .accessibilityLabel("\(option.title), \(option.duration), costs \(option.cost) points")
+        .accessibilityHint(isAffordable ? "Double tap to redeem" : "Not enough points")
     }
 }
 
