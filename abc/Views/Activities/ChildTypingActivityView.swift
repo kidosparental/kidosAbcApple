@@ -49,6 +49,9 @@ struct ChildTypingActivityView: View {
     // Success state
     @State private var showSuccess = false
     
+    // Adaptive letter sizing
+    @State private var letterSize: CGFloat = 70
+    
     // Text-to-speech
     private let speechSynthesizer = AVSpeechSynthesizer()
 
@@ -80,8 +83,55 @@ struct ChildTypingActivityView: View {
             .onPreferenceChange(DropZonePreferenceKey.self) { preferences in
                 self.dropZones = preferences
             }
-            .onAppear(perform: setupGame)
+            .onAppear {
+                setupGame()
+                calculateLetterSize(for: geo.size)
+            }
+            .onChange(of: geo.size) { oldSize, newSize in
+                calculateLetterSize(for: newSize)
+            }
+            .onChange(of: verticalSizeClass) { oldValue, newValue in
+                calculateLetterSize(for: geo.size)
+            }
         }
+    }
+    
+    // MARK: - Adaptive Sizing
+    private func calculateLetterSize(for size: CGSize) {
+        let letterCount = targetWord.count
+        guard letterCount > 0 else {
+            letterSize = 70
+            return
+        }
+        
+        // Determine available width based on orientation
+        let availableWidth: CGFloat
+        
+        if verticalSizeClass == .compact {
+            // Landscape: Letters are on the right side, image takes ~40% + spacing
+            let imageWidth = size.width * 0.4
+            let layoutSpacing: CGFloat = 30 // HStack spacing between image and letter area
+            let sideMargin: CGFloat = 40 // Trailing padding
+            availableWidth = size.width - imageWidth - layoutSpacing - sideMargin
+        } else {
+            // Portrait: Letters span full width
+            let horizontalPadding: CGFloat = 40
+            availableWidth = size.width - (horizontalPadding * 2)
+        }
+        
+        // Calculate available width (accounting for spacing between letters and container padding)
+        let containerPadding: CGFloat = 40 // Padding inside the letter container
+        let spacing: CGFloat = 12
+        let totalSpacing = spacing * CGFloat(letterCount - 1)
+        let effectiveWidth = availableWidth - containerPadding - totalSpacing
+        
+        // Calculate ideal letter size
+        let idealSize = effectiveWidth / CGFloat(letterCount)
+        
+        // Clamp between min and max sizes
+        let minSize: CGFloat = 45
+        let maxSize: CGFloat = 80
+        letterSize = min(max(idealSize, minSize), maxSize)
     }
 
     // MARK: - Layouts
@@ -179,6 +229,7 @@ struct ChildTypingActivityView: View {
                     if let letter = slots[index] {
                         DraggableLetterItem(
                             letter: letter,
+                            letterSize: letterSize,
                             onDragChanged: { location in
                                 handleDragChanged(location: location)
                             },
@@ -188,7 +239,7 @@ struct ChildTypingActivityView: View {
                         )
                     }
                 }
-                .frame(width: 70, height: 80)
+                .frame(width: letterSize, height: letterSize * 1.14)
                 .animation(.spring(response: 0.3, dampingFraction: 0.7), value: hoveredSlotIndex)
             }
         }
@@ -206,6 +257,7 @@ struct ChildTypingActivityView: View {
                 if !letter.isPlaced {
                     DraggableLetterItem(
                         letter: letter,
+                        letterSize: letterSize,
                         onDragChanged: { location in
                             handleDragChanged(location: location)
                         },
@@ -217,7 +269,7 @@ struct ChildTypingActivityView: View {
                 } else {
                     // Invisible placeholder to keep layout stable
                     Color.clear
-                        .frame(width: 70, height: 80)
+                        .frame(width: letterSize, height: letterSize * 1.14)
                 }
             }
         }
@@ -385,6 +437,7 @@ struct ChildTypingActivityView: View {
 /// Wrapper for drag logic
 struct DraggableLetterItem: View {
     let letter: DraggableLetter
+    var letterSize: CGFloat = 70
     var onDragChanged: (CGPoint) -> Void
     var onDragEnd: (CGPoint, DraggableLetter) -> Void
 
@@ -394,7 +447,7 @@ struct DraggableLetterItem: View {
     private let dragScale: CGFloat = 1.15
 
     var body: some View {
-        LetterView(letter: letter, isDragging: isDragging)
+        LetterView(letter: letter, letterSize: letterSize, isDragging: isDragging)
             .offset(x: offset.width / dragScale, y: offset.height / dragScale)
             .scaleEffect(isDragging ? dragScale : 1.0)
             .shadow(color: .black.opacity(isDragging ? 0.3 : 0.1), radius: isDragging ? 15 : 5, x: 0, y: isDragging ? 8 : 3)
@@ -426,12 +479,13 @@ struct DraggableLetterItem: View {
 
 struct LetterView: View {
     let letter: DraggableLetter
+    var letterSize: CGFloat = 70
     var isDragging: Bool = false
 
     var body: some View {
         ZStack {
             // Background with warm gradient
-            RoundedRectangle(cornerRadius: 15)
+            RoundedRectangle(cornerRadius: letterSize * 0.21)
                 .fill(
                     LinearGradient(
                         colors: [Color(hex: "D7CCC8"), Color(hex: "BCAAA4")],
@@ -441,12 +495,12 @@ struct LetterView: View {
                 )
             
             // Border
-            RoundedRectangle(cornerRadius: 15)
+            RoundedRectangle(cornerRadius: letterSize * 0.21)
                 .strokeBorder(Color(hex: "8D6E63").opacity(0.8), lineWidth: 2)
             
             // Letter text - dark brown
             Text(letter.text)
-                .font(.system(size: 36, weight: .bold, design: .rounded))
+                .font(.system(size: letterSize * 0.51, weight: .bold, design: .rounded))
                 .foregroundStyle(
                     LinearGradient(
                         colors: [Color(hex: "3E2723"), Color(hex: "4E342E")],
@@ -455,7 +509,7 @@ struct LetterView: View {
                     )
                 )
         }
-        .frame(width: 70, height: 80)
+        .frame(width: letterSize, height: letterSize * 1.14)
     }
 }
 
