@@ -12,11 +12,13 @@ import SwiftData
 final class QuizExercise {
     var questionAssetImg: String?
     var answer: String?
+    var languageCode: String?
     var module: QuizModule?
 
-    init(questionAssetImg: String?, answer: String?, module: QuizModule?) {
+    init(questionAssetImg: String?, answer: String?, languageCode: String? = nil, module: QuizModule?) {
         self.questionAssetImg = questionAssetImg
         self.answer = answer
+        self.languageCode = languageCode
         self.module = module
     }
 }

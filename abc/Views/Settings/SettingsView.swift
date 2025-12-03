@@ -16,6 +16,34 @@ struct SettingsView: View {
     @State private var newModuleName = ""
     @State private var showGenerateAlert = false
     @State private var generationMessage = ""
+    @State private var showLanguageSelection = false
+    @State private var selectedLanguageCode: String?
+    
+    // Common language codes for speech synthesis
+    let supportedLanguages: [(code: String, name: String)] = [
+        ("en-US", "English (US)"),
+        ("en-GB", "English (UK)"),
+        ("es-ES", "Spanish (Spain)"),
+        ("es-MX", "Spanish (Mexico)"),
+        ("fr-FR", "French (France)"),
+        ("de-DE", "German"),
+        ("it-IT", "Italian"),
+        ("pt-BR", "Portuguese (Brazil)"),
+        ("pt-PT", "Portuguese (Portugal)"),
+        ("ru-RU", "Russian"),
+        ("ja-JP", "Japanese"),
+        ("zh-CN", "Chinese (Simplified)"),
+        ("zh-TW", "Chinese (Traditional)"),
+        ("ko-KR", "Korean"),
+        ("ar-SA", "Arabic"),
+        ("hi-IN", "Hindi"),
+        ("nl-NL", "Dutch"),
+        ("pl-PL", "Polish"),
+        ("sv-SE", "Swedish"),
+        ("da-DK", "Danish"),
+        ("no-NO", "Norwegian"),
+        ("fi-FI", "Finnish")
+    ]
     
     var body: some View {
         List {
@@ -32,7 +60,7 @@ struct SettingsView: View {
                         }
                         Spacer()
                         Button {
-                            generateSampleContent()
+                            showLanguageSelection = true
                         } label: {
                             Label("Generate", systemImage: "wand.and.stars")
                                 .font(.subheadline)
@@ -117,6 +145,18 @@ struct SettingsView: View {
         } message: {
             Text(generationMessage)
         }
+        .sheet(isPresented: $showLanguageSelection) {
+            NavigationStack {
+                LanguageSelectionView(
+                    supportedLanguages: supportedLanguages,
+                    selectedLanguageCode: $selectedLanguageCode,
+                    onGenerate: {
+                        showLanguageSelection = false
+                        generateSampleContent()
+                    }
+                )
+            }
+        }
     }
     
     private func addModule() {
@@ -150,29 +190,7 @@ struct SettingsView: View {
     }
     
     private func generateSampleContent() {
-        // Typing curriculum with 20 levels
-        let typingCurriculum = [
-            (level: 1, title: "Tiny Trios", words: ["cat", "dog", "bus", "cup", "pig", "hat", "sun", "box", "net", "map"]),
-            (level: 2, title: "Body Basics", words: ["eye", "ear", "leg", "arm", "nose", "hand", "foot", "face", "lip", "toe"]),
-            (level: 3, title: "Four Letter Fun", words: ["ball", "book", "door", "kite", "milk", "baby", "bird", "lion", "duck", "lamp"]),
-            (level: 4, title: "Silent E Surprise", words: ["cake", "bike", "bone", "rose", "gate", "kite", "cube", "tape", "vase", "fire"]),
-            (level: 5, title: "Double Trouble", words: ["tree", "moon", "bell", "egg", "spoon", "boot", "bee", "doll", "glass", "grass"]),
-            (level: 6, title: "The Great Outdoors", words: ["star", "cloud", "frog", "snow", "rain", "wind", "sand", "rock", "leaf", "plant"]),
-            (level: 7, title: "Color World", words: ["red", "blue", "pink", "gold", "gray", "green", "black", "white", "brown", "purple"]),
-            (level: 8, title: "Fruit Basket", words: ["kiwi", "lime", "pear", "plum", "apple", "lemon", "melon", "grape", "berry", "peach"]),
-            (level: 9, title: "Clothing Collection", words: ["hat", "sock", "shoe", "coat", "vest", "shirt", "dress", "pants", "scarf", "glove"]),
-            (level: 10, title: "Home Sweet Home", words: ["chair", "table", "bed", "clock", "couch", "stove", "sink", "lamp", "rug", "desk"]),
-            (level: 11, title: "Animal Kingdom I", words: ["horse", "sheep", "goose", "mouse", "tiger", "zebra", "panda", "koala", "camel", "shark"]),
-            (level: 12, title: "Yummy Snacks", words: ["pizza", "bread", "candy", "sushi", "toast", "juice", "water", "cookie", "donut", "burger"]),
-            (level: 13, title: "On The Move", words: ["car", "boat", "train", "plane", "truck", "taxi", "canoe", "ship", "rocket", "subway"]),
-            (level: 14, title: "School Supplies", words: ["pen", "glue", "ruler", "paper", "book", "chalk", "paint", "pencil", "eraser", "crayon"]),
-            (level: 15, title: "Compound Connections", words: ["sunflower", "rainbow", "cupcake", "pancake", "starfish", "snowman", "cowboy", "popcorn", "lipstick", "football"]),
-            (level: 16, title: "Jobs And People", words: ["chef", "king", "queen", "pilot", "nurse", "judge", "artist", "farmer", "doctor", "police"]),
-            (level: 17, title: "Music Makers", words: ["drum", "harp", "tuba", "piano", "flute", "banjo", "cello", "violin", "guitar", "trumpet"]),
-            (level: 18, title: "Vegetable Patch", words: ["corn", "peas", "bean", "yam", "onion", "carrot", "potato", "tomato", "radish", "squash"]),
-            (level: 19, title: "Animal Kingdom II", words: ["giraffe", "dolphin", "penguin", "octopus", "gorilla", "hamster", "leopard", "lobster", "ostrich", "elephant"]),
-            (level: 20, title: "Master Speller", words: ["butterfly", "dinosaur", "astronaut", "umbrella", "telescope", "pineapple", "crocodile", "helicopter", "strawberry", "thermometer"])
-        ]
+
         
         var addedModules = 0
         var addedExercises = 0
@@ -204,6 +222,7 @@ struct SettingsView: View {
                     let newExercise = QuizExercise(
                         questionAssetImg: word,  // Use word as image asset name
                         answer: word,
+                        languageCode: selectedLanguageCode,
                         module: module
                     )
                     modelContext.insert(newExercise)
@@ -236,3 +255,69 @@ struct SettingsView: View {
         showGenerateAlert = true
     }
 }
+
+// MARK: - Language Selection View
+struct LanguageSelectionView: View {
+    let supportedLanguages: [(code: String, name: String)]
+    @Binding var selectedLanguageCode: String?
+    let onGenerate: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    
+    var body: some View {
+        List {
+            Section {
+                Button {
+                    selectedLanguageCode = nil
+                    onGenerate()
+                } label: {
+                    HStack {
+                        Text("No Audio")
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        if selectedLanguageCode == nil {
+                            Image(systemName: "checkmark")
+                                .foregroundStyle(.blue)
+                        }
+                    }
+                }
+            } header: {
+                Text("Audio Options")
+            } footer: {
+                Text("Select 'No Audio' if you don't want speech support for these exercises.")
+            }
+            
+            Section {
+                ForEach(supportedLanguages, id: \.code) { language in
+                    Button {
+                        selectedLanguageCode = language.code
+                        onGenerate()
+                    } label: {
+                        HStack {
+                            Text(language.name)
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            if selectedLanguageCode == language.code {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(.blue)
+                            }
+                        }
+                    }
+                }
+            } header: {
+                Text("Supported Languages")
+            } footer: {
+                Text("Choose a language for text-to-speech. The speaker button will appear in exercises and pronounce words in the selected language.")
+            }
+        }
+        .navigationTitle("Select Language")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") {
+                    dismiss()
+                }
+            }
+        }
+    }
+}
+

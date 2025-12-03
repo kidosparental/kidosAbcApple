@@ -143,11 +143,13 @@ struct ChildTypingActivityView: View {
             ZStack(alignment: .topTrailing) {
                 KidosImage(data: $imageData)
 
-                // Speaker button
-                SpeakerButton {
-                    speakWord()
+                // Speaker button - only show if languageCode is present
+                if exercise.languageCode != nil {
+                    SpeakerButton {
+                        speakWord()
+                    }
+                    .padding()
                 }
-                .padding()
             }
             .padding(.horizontal)
             .padding(.top, 20)
@@ -179,11 +181,13 @@ struct ChildTypingActivityView: View {
                                 .shadow(color: .black.opacity(0.5), radius: 15, x: 0, y: 8)
                         )
                     
-                    // Speaker button
-                    SpeakerButton {
-                        speakWord()
+                    // Speaker button - only show if languageCode is present
+                    if exercise.languageCode != nil {
+                        SpeakerButton {
+                            speakWord()
+                        }
+                        .padding()
                     }
-                    .padding()
                 }
                 .padding()
                 Spacer()
@@ -418,7 +422,10 @@ struct ChildTypingActivityView: View {
         guard let answer = exercise.answer else { return }
         
         let utterance = AVSpeechUtterance(string: answer)
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
+        
+        // Use the exercise's languageCode if available, otherwise default to en-US
+        let language = exercise.languageCode ?? "en-US"
+        utterance.voice = AVSpeechSynthesisVoice(language: language)
         utterance.rate = 0.4 // Slower speed for children
         utterance.pitchMultiplier = 1.1 // Slightly higher pitch
         utterance.volume = 1.0
