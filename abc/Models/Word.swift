@@ -4,7 +4,7 @@
 //
 //  Created by Ansis Atteka on 10/11/25.
 //
-
+/*
 import Foundation
 import SwiftData
 import SwiftUI
@@ -18,3 +18,4 @@ final class Word {
         self.word = word
     }
 }
+*/

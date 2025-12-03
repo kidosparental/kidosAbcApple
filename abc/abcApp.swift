@@ -13,7 +13,7 @@ struct abcApp: App {
     
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
-            Word.self,
+            //Word.self,
             QuizModule.self,
             QuizExercise.self
         ])

@@ -26,7 +26,7 @@ struct DropZonePreferenceKey: PreferenceKey {
 
 // MARK: - Main View
 struct ChildTypingActivityView: View {
-    @Bindable var word: Word
+    @Bindable var exercise: QuizExercise
     var finishCB: (Int) -> Void
 
     @Environment(\.verticalSizeClass) var verticalSizeClass
@@ -35,6 +35,7 @@ struct ChildTypingActivityView: View {
     @State private var allLetters: [DraggableLetter] = []
     @State private var slots: [DraggableLetter?] = []
     @State private var targetWord = ""
+    @State private var imageData: Data?
     
     // Stores the screen location (frame) of every slot
     @State private var dropZones: [Int: CGRect] = [:]
@@ -90,7 +91,7 @@ struct ChildTypingActivityView: View {
         VStack(spacing: 30) {
             // Image with speaker button
             ZStack(alignment: .topTrailing) {
-                KidosImage(data: $word.imageData)
+                KidosImage(data: $imageData)
 
                 // Speaker button
                 SpeakerButton {
@@ -119,7 +120,7 @@ struct ChildTypingActivityView: View {
             // Left: Image with speaker button
             VStack {
                 ZStack(alignment: .topTrailing) {
-                    KidosImage(data: $word.imageData)
+                    KidosImage(data: $imageData)
                         .aspectRatio(contentMode: .fit)
                         .frame(width: size.width * 0.4)
                         .background(
@@ -236,9 +237,33 @@ struct ChildTypingActivityView: View {
     // MARK: - Game Logic
     
     private func setupGame() {
-        targetWord = word.word.uppercased()
+        targetWord = (exercise.answer ?? "").uppercased()
         allLetters = targetWord.map { DraggableLetter(text: String($0)) }.shuffled()
         slots = Array(repeating: nil, count: targetWord.count)
+        
+        // Load image data from asset name
+        if let assetName = exercise.questionAssetImg {
+            loadImageData(from: assetName)
+        }
+    }
+    
+    private func loadImageData(from assetName: String) {
+        // Try to load from bundle using asset name
+        if let image = UIImage(named: assetName) {
+            imageData = image.pngData()
+        }
+        // If not found in bundle, try loading as a file from document directory
+        else if let documentsDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            let fileURL = documentsDirectory.appendingPathComponent(assetName)
+            if let data = try? Data(contentsOf: fileURL) {
+                imageData = data
+            } else {
+                // If still not found, set to nil (will show placeholder)
+                imageData = nil
+            }
+        } else {
+            imageData = nil
+        }
     }
     
     /// Track drag location to highlight slots
@@ -337,8 +362,10 @@ struct ChildTypingActivityView: View {
             speechSynthesizer.stopSpeaking(at: .immediate)
         }
         
-        // Create utterance with the word
-        let utterance = AVSpeechUtterance(string: word.word)
+        // Create utterance with the answer
+        guard let answer = exercise.answer else { return }
+        
+        let utterance = AVSpeechUtterance(string: answer)
         utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
         utterance.rate = 0.4 // Slower speed for children
         utterance.pitchMultiplier = 1.1 // Slightly higher pitch

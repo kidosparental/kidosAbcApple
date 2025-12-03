@@ -13,16 +13,16 @@ import SwiftData
 
 struct MainView: View {
     // MARK: - Data & Settings
+    @Environment(\.modelContext) private var modelContext
     @AppStorage("points") private var points: Int = 0
     @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
     
-    @Environment(\.modelContext) private var modelContext
-    @Query private var words: [Word]
+    @Query private var exercises: [QuizExercise]
 
     // MARK: - View State
     @State private var scoreForActivity: Int? = nil
     @State private var activityType = 0
-    @State private var wordToType: Word? = nil
+    @State private var currentExercise: QuizExercise? = nil
     @State private var childID: UUID = UUID() // Forces view recreation
     @State private var showRewardSheet: Bool = false
     
@@ -55,14 +55,13 @@ struct MainView: View {
                 }
             }
             .onAppear {
-                preloadImages()
                 // Only generate if we haven't already (preserves state on tab switch)
-                if wordToType == nil {
+                if currentExercise == nil {
                     generateNewActivity()
                 }
             }
-            .onChange(of: words) {
-                if wordToType == nil && !words.isEmpty {
+            .onChange(of: exercises) {
+                if currentExercise == nil && !exercises.isEmpty {
                     generateNewActivity()
                 }
             }
@@ -119,9 +118,9 @@ extension MainView {
     // The Center Area
     var activityStage: some View {
         ZStack {
-            if let w = wordToType {
+            if let exercise = currentExercise {
                 // The Activity
-                ChildTypingActivityView(word: w) { score in
+                ChildTypingActivityView(exercise: exercise) { score in
                     handleActivityCompletion(score: score)
                 }
                 .id(childID) // Force redraw when ID changes
@@ -132,10 +131,10 @@ extension MainView {
                     Image(systemName: "books.vertical.fill")
                         .font(.system(size: 50))
                         .foregroundStyle(SleepTheme.textSecondary)
-                    Text("No words ready yet.")
+                    Text("No exercises ready yet.")
                         .font(.headline)
                         .foregroundStyle(SleepTheme.textPrimary)
-                    Text("Add some words in Settings.")
+                    Text("Add some exercises in Settings.")
                         .font(.caption)
                         .foregroundStyle(SleepTheme.textSecondary)
                 }
@@ -168,7 +167,7 @@ extension MainView {
                         actionButton(
                             icon: "play.fill",
                             color: .green,
-                            label: "Next Word"
+                            label: "Next Exercise"
                         ) {
                             generateNewActivity()
                         }
@@ -181,7 +180,7 @@ extension MainView {
                     actionButton(
                         icon: "play.fill",
                         color: .green,
-                        label: "Next Word"
+                        label: "Next Exercise"
                     ) { }
                     .hidden() // Makes it invisible
                     .allowsHitTesting(false) // Ensures it cannot be clicked
@@ -230,36 +229,13 @@ extension MainView {
     }
 
     func generateNewActivity() {
-        if let word = words.randomElement() {
+        if let exercise = exercises.randomElement() {
             withAnimation {
                 scoreForActivity = nil
-                wordToType = word
+                currentExercise = exercise
                 childID = UUID()
             }
         }
-    }
-
-    func preloadImages() {
-        let defaults = UserDefaults.standard
-        if defaults.bool(forKey: "didPreloadImages") { return }
-        
-        print("Preloading images...")
-        let imagesToLoad = ["cow", "car", "dog", "cat", "hat", "tree", "sun", "bus", "pig", "cup"]
-        
-        for imageName in imagesToLoad {
-            guard let url = Bundle.main.url(forResource: imageName, withExtension: "jpeg") else { continue }
-            
-            do {
-                let imageData = try Data(contentsOf: url)
-                let newWord = Word(word: imageName)
-                newWord.imageData = imageData
-                modelContext.insert(newWord)
-            } catch {
-                print("Error loading \(imageName): \(error)")
-            }
-        }
-
-        defaults.set(true, forKey: "didPreloadImages")
     }
 }
 
