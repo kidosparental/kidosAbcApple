@@ -119,9 +119,18 @@ extension MainView {
     var activityStage: some View {
         ZStack {
             if let exercise = currentExercise {
-                // The Activity
-                ChildTypingActivityView(exercise: exercise) { score in
-                    handleActivityCompletion(score: score)
+                // Show the appropriate activity based on exercise type
+                Group {
+                    switch exercise.exerciseType {
+                    case .keyboard:
+                        KeyboardTypingView(exercise: exercise) { score in
+                            handleActivityCompletion(score: score)
+                        }
+                    case .dragAndDrop:
+                        DragAndDropTypingView(exercise: exercise) { score in
+                            handleActivityCompletion(score: score)
+                        }
+                    }
                 }
                 .id(childID) // Force redraw when ID changes
                 

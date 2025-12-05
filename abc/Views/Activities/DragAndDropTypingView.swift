@@ -25,7 +25,7 @@ struct DropZonePreferenceKey: PreferenceKey {
 }
 
 // MARK: - Main View
-struct ChildTypingActivityView: View {
+struct DragAndDropTypingView: View {
     @Bindable var exercise: QuizExercise
     var finishCB: (Int) -> Void
 

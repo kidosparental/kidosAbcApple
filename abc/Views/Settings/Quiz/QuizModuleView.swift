@@ -30,6 +30,16 @@ struct QuizModuleDetailView: View {
                         exerciseToEdit = exercise
                     } label: {
                         VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Label(exercise.exerciseType.rawValue, systemImage: exercise.exerciseType.icon)
+                                    .font(.caption)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(.blue.opacity(0.2))
+                                    .clipShape(Capsule())
+                                Spacer()
+                            }
+                            
                             if let questionAsset = exercise.questionAssetImg {
                                 // Try to display the image
                                 if let image = loadImage(from: questionAsset) {
@@ -116,6 +126,7 @@ struct AddExerciseView: View {
     let module: QuizModule
     
     @State private var answer = ""
+    @State private var exerciseType: ExerciseType = .keyboard
     @State private var imageSource: ImageSource = .asset
     @State private var assetName = ""
     @State private var selectedPhotoItem: PhotosPickerItem?
@@ -130,6 +141,18 @@ struct AddExerciseView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Picker("Exercise Type", selection: $exerciseType) {
+                        ForEach(ExerciseType.allCases, id: \.self) { type in
+                            Label(type.rawValue, systemImage: type.icon)
+                                .tag(type)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Type")
+                }
+                
                 Section {
                     Picker("Image Source", selection: $imageSource) {
                         Label("Asset Catalog", systemImage: "photo.stack")
@@ -270,6 +293,7 @@ struct AddExerciseView: View {
         let exercise = QuizExercise(
             questionAssetImg: imagePath,
             answer: answer.isEmpty ? nil : answer,
+            exerciseType: exerciseType,
             module: module
         )
         
@@ -307,6 +331,7 @@ struct EditExerciseView: View {
     @Bindable var exercise: QuizExercise
     
     @State private var answer: String
+    @State private var exerciseType: ExerciseType
     @State private var imageSource: ImageSource = .asset
     @State private var assetName: String
     @State private var selectedPhotoItem: PhotosPickerItem?
@@ -322,12 +347,25 @@ struct EditExerciseView: View {
     init(exercise: QuizExercise) {
         self.exercise = exercise
         _answer = State(initialValue: exercise.answer ?? "")
+        _exerciseType = State(initialValue: exercise.exerciseType)
         _assetName = State(initialValue: exercise.questionAssetImg ?? "")
     }
     
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Picker("Exercise Type", selection: $exerciseType) {
+                        ForEach(ExerciseType.allCases, id: \.self) { type in
+                            Label(type.rawValue, systemImage: type.icon)
+                                .tag(type)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Type")
+                }
+                
                 Section {
                     Picker("Image Source", selection: $imageSource) {
                         Label("Asset Catalog", systemImage: "photo.stack")
@@ -469,6 +507,9 @@ struct EditExerciseView: View {
     private func saveChanges() {
         // Update answer
         exercise.answer = answer.isEmpty ? nil : answer
+        
+        // Update exercise type
+        exercise.exerciseType = exerciseType
         
         // Update image if changed
         if hasChangedImage {
