@@ -18,6 +18,7 @@ struct SettingsView: View {
     @State private var generationMessage = ""
     @State private var showLanguageSelection = false
     @State private var selectedLanguageCode: String?
+    @State private var selectedExerciseType: ExerciseType = .keyboard
     
     // Common language codes for speech synthesis
     let supportedLanguages: [(code: String, name: String)] = [
@@ -150,6 +151,7 @@ struct SettingsView: View {
                 LanguageSelectionView(
                     supportedLanguages: supportedLanguages,
                     selectedLanguageCode: $selectedLanguageCode,
+                    selectedExerciseType: $selectedExerciseType,
                     onGenerate: {
                         showLanguageSelection = false
                         generateSampleContent()
@@ -223,6 +225,7 @@ struct SettingsView: View {
                         questionAssetImg: word,  // Use word as image asset name
                         answer: word,
                         languageCode: selectedLanguageCode,
+                        exerciseType: selectedExerciseType,
                         module: module
                     )
                     modelContext.insert(newExercise)
@@ -256,60 +259,37 @@ struct SettingsView: View {
     }
 }
 
-// MARK: - Language Selection View
+// MARK: - Language Selection View (Multi-Step Wizard)
 struct LanguageSelectionView: View {
     let supportedLanguages: [(code: String, name: String)]
     @Binding var selectedLanguageCode: String?
+    @Binding var selectedExerciseType: ExerciseType
     let onGenerate: () -> Void
     @Environment(\.dismiss) private var dismiss
     
+    @State private var currentStep = 1
+    
     var body: some View {
-        List {
-            Section {
-                Button {
-                    selectedLanguageCode = nil
-                    onGenerate()
-                } label: {
-                    HStack {
-                        Text("No Audio")
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        if selectedLanguageCode == nil {
-                            Image(systemName: "checkmark")
-                                .foregroundStyle(.blue)
-                        }
-                    }
+        VStack(spacing: 0) {
+            // Progress indicator
+            HStack(spacing: 8) {
+                ForEach(1...2, id: \.self) { step in
+                    Circle()
+                        .fill(step == currentStep ? Color.blue : Color.gray.opacity(0.3))
+                        .frame(width: 10, height: 10)
                 }
-            } header: {
-                Text("Audio Options")
-            } footer: {
-                Text("Select 'No Audio' if you don't want speech support for these exercises.")
             }
+            .padding(.top, 16)
+            .padding(.bottom, 8)
             
-            Section {
-                ForEach(supportedLanguages, id: \.code) { language in
-                    Button {
-                        selectedLanguageCode = language.code
-                        onGenerate()
-                    } label: {
-                        HStack {
-                            Text(language.name)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            if selectedLanguageCode == language.code {
-                                Image(systemName: "checkmark")
-                                    .foregroundStyle(.blue)
-                            }
-                        }
-                    }
-                }
-            } header: {
-                Text("Supported Languages")
-            } footer: {
-                Text("Choose a language for text-to-speech. The speaker button will appear in exercises and pronounce words in the selected language.")
+            // Step content
+            if currentStep == 1 {
+                languageSelectionStep
+            } else {
+                exerciseTypeSelectionStep
             }
         }
-        .navigationTitle("Select Language")
+        .navigationTitle(currentStep == 1 ? "Step 1: Language" : "Step 2: Exercise Type")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -319,5 +299,173 @@ struct LanguageSelectionView: View {
             }
         }
     }
+    
+    // MARK: - Step 1: Language Selection
+    private var languageSelectionStep: some View {
+        VStack(spacing: 0) {
+            List {
+                Section {
+                    Button {
+                        selectedLanguageCode = nil
+                        currentStep = 2
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("No Audio")
+                                    .foregroundStyle(.primary)
+                                    .font(.body)
+                                Text("Silent exercises without speech")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .foregroundStyle(.secondary)
+                                .font(.caption)
+                        }
+                    }
+                } header: {
+                    Text("Audio Options")
+                } footer: {
+                    Text("Select 'No Audio' if you don't want speech support for these exercises.")
+                }
+                
+                Section {
+                    ForEach(supportedLanguages, id: \.code) { language in
+                        Button {
+                            selectedLanguageCode = language.code
+                            currentStep = 2
+                        } label: {
+                            HStack {
+                                Text(language.name)
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .foregroundStyle(.secondary)
+                                    .font(.caption)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Supported Languages")
+                } footer: {
+                    Text("Choose a language for text-to-speech. The speaker button will appear in exercises and pronounce words in the selected language.")
+                }
+            }
+        }
+    }
+    
+    // MARK: - Step 2: Exercise Type Selection
+    private var exerciseTypeSelectionStep: some View {
+        VStack(spacing: 0) {
+            List {
+                Section {
+                    // Show selected language
+                    HStack {
+                        Text("Language")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(selectedLanguageCode.flatMap { code in
+                            supportedLanguages.first { $0.code == code }?.name
+                        } ?? "No Audio")
+                        .foregroundStyle(.primary)
+                        Button {
+                            currentStep = 1
+                        } label: {
+                            Text("Change")
+                                .font(.caption)
+                                .foregroundStyle(.blue)
+                        }
+                    }
+                } header: {
+                    Text("Selected Options")
+                }
+                
+                Section {
+                    Button {
+                        selectedExerciseType = .keyboard
+                        finishWizard()
+                    } label: {
+                        HStack(spacing: 16) {
+                            Image(systemName: ExerciseType.keyboard.icon)
+                                .font(.title2)
+                                .foregroundStyle(.blue)
+                                .frame(width: 40)
+                            
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(ExerciseType.keyboard.rawValue)
+                                    .font(.headline)
+                                    .foregroundStyle(.primary)
+                                Text("Type answers using the system keyboard")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            
+                            Spacer()
+                            
+                            Image(systemName: "chevron.right")
+                                .foregroundStyle(.secondary)
+                                .font(.caption)
+                        }
+                        .padding(.vertical, 8)
+                    }
+                    
+                    Button {
+                        selectedExerciseType = .dragAndDrop
+                        finishWizard()
+                    } label: {
+                        HStack(spacing: 16) {
+                            Image(systemName: ExerciseType.dragAndDrop.icon)
+                                .font(.title2)
+                                .foregroundStyle(.green)
+                                .frame(width: 40)
+                            
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(ExerciseType.dragAndDrop.rawValue)
+                                    .font(.headline)
+                                    .foregroundStyle(.primary)
+                                Text("Drag and drop letters to spell words")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            
+                            Spacer()
+                            
+                            Image(systemName: "chevron.right")
+                                .foregroundStyle(.secondary)
+                                .font(.caption)
+                        }
+                        .padding(.vertical, 8)
+                    }
+                } header: {
+                    Text("Exercise Type")
+                } footer: {
+                    Text("Choose how students will complete exercises. You can add both types by generating content multiple times.")
+                }
+            }
+            
+            // Back button at bottom
+            Button {
+                currentStep = 1
+            } label: {
+                HStack {
+                    Image(systemName: "chevron.left")
+                    Text("Back")
+                }
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(Color.gray.opacity(0.1))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+    
+    private func finishWizard() {
+        // Call the generation with the selected type
+        onGenerate()
+    }
 }
+
 
