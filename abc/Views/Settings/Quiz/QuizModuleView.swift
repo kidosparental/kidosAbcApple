@@ -24,6 +24,58 @@ struct QuizModuleDetailView: View {
                 Text("Module Info")
             }
             
+            // Statistics Section
+            if module.totalAttempts > 0 {
+                Section {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Success Rate")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text("\(module.successPercentage)%")
+                                .font(.title2)
+                                .fontWeight(.bold)
+                                .foregroundStyle(.green)
+                        }
+                        
+                        Spacer()
+                        
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text("Total Attempts")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text("\(module.totalAttempts)")
+                                .font(.title2)
+                                .fontWeight(.bold)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                    
+                    HStack {
+                        Label("\(module.totalCorrectAttempts)", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                        
+                        Spacer()
+                        
+                        Label("\(module.totalIncorrectAttempts)", systemImage: "xmark.circle.fill")
+                            .foregroundStyle(.red)
+                    }
+                    .font(.subheadline)
+                    
+                    HStack {
+                        Text("Exercises Attempted")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(module.exercisesWithAttempts) / \(module.exercises.count)")
+                            .font(.caption)
+                            .fontWeight(.medium)
+                    }
+                } header: {
+                    Text("Statistics")
+                }
+            }
+            
             Section {
                 ForEach(module.exercises) { exercise in
                     Button {
@@ -62,6 +114,32 @@ struct QuizModuleDetailView: View {
                                 Text("Answer: \(answer)")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
+                            }
+                            
+                            // Statistics
+                            if exercise.totalAttempts > 0 {
+                                HStack(spacing: 12) {
+                                    Label("\(exercise.correctAttempts)", systemImage: "checkmark.circle.fill")
+                                        .foregroundStyle(.green)
+                                        .font(.caption)
+                                    
+                                    Label("\(exercise.incorrectAttempts)", systemImage: "xmark.circle.fill")
+                                        .foregroundStyle(.red)
+                                        .font(.caption)
+                                    
+                                    Spacer()
+                                    
+                                    Text("\(exercise.successPercentage)%")
+                                        .font(.caption)
+                                        .fontWeight(.bold)
+                                        .foregroundStyle(exercise.successRate >= 0.7 ? .green : exercise.successRate >= 0.5 ? .orange : .red)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(
+                                            (exercise.successRate >= 0.7 ? Color.green : exercise.successRate >= 0.5 ? Color.orange : Color.red).opacity(0.2)
+                                        )
+                                        .clipShape(Capsule())
+                                }
                             }
                         }
                         .padding(.vertical, 4)

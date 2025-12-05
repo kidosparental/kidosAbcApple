@@ -105,13 +105,52 @@ struct SettingsView: View {
                     NavigationLink {
                         QuizModuleDetailView(module: module)
                     } label: {
-                        HStack {
-                            Text(module.title)
-                            Spacer()
-                            Text("\(module.exercises.count) exercises")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(module.title)
+                                    .font(.body)
+                                Spacer()
+                                if module.totalAttempts > 0 {
+                                    Text("\(module.successPercentage)%")
+                                        .font(.caption)
+                                        .fontWeight(.bold)
+                                        .foregroundStyle(module.successRate >= 0.7 ? .green : module.successRate >= 0.5 ? .orange : .red)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(
+                                            (module.successRate >= 0.7 ? Color.green : module.successRate >= 0.5 ? Color.orange : Color.red).opacity(0.2)
+                                        )
+                                        .clipShape(Capsule())
+                                }
+                            }
+                            
+                            HStack(spacing: 8) {
+                                Text("\(module.exercises.count) exercises")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                
+                                if module.totalAttempts > 0 {
+                                    Text("•")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(.green)
+                                        Text("\(module.totalCorrectAttempts)")
+                                    }
+                                    .font(.caption)
+                                    
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .foregroundStyle(.red)
+                                        Text("\(module.totalIncorrectAttempts)")
+                                    }
+                                    .font(.caption)
+                                }
+                            }
                         }
+                        .padding(.vertical, 2)
                     }
                 }
                 .onDelete(perform: deleteModules)

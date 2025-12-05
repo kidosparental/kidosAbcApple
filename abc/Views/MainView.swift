@@ -226,14 +226,20 @@ extension MainView {
     
     func handleActivityCompletion(score: Int) {
         scoreForActivity = score
-        if score > 0 {
-            // Success Sound or Haptic could go here
-            let generator = UINotificationFeedbackGenerator()
-            generator.notificationOccurred(.success)
-            points += pointsPerCorrectAnswer
-        } else {
-            let generator = UINotificationFeedbackGenerator()
-            generator.notificationOccurred(.error)
+        
+        // Record the attempt in the exercise
+        if let exercise = currentExercise {
+            if score > 0 {
+                exercise.recordCorrectAttempt()
+                // Success Sound or Haptic could go here
+                let generator = UINotificationFeedbackGenerator()
+                generator.notificationOccurred(.success)
+                points += pointsPerCorrectAnswer
+            } else {
+                exercise.recordIncorrectAttempt()
+                let generator = UINotificationFeedbackGenerator()
+                generator.notificationOccurred(.error)
+            }
         }
     }
 

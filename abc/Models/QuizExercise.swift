@@ -30,6 +30,10 @@ final class QuizExercise {
     var exerciseTypeRaw: String = ExerciseType.keyboard.rawValue
     var module: QuizModule?
     
+    // Statistics tracking
+    var correctAttempts: Int = 0
+    var incorrectAttempts: Int = 0
+    
     var exerciseType: ExerciseType {
         get {
             ExerciseType(rawValue: exerciseTypeRaw) ?? .keyboard
@@ -38,6 +42,20 @@ final class QuizExercise {
             exerciseTypeRaw = newValue.rawValue
         }
     }
+    
+    // Computed properties for statistics
+    var totalAttempts: Int {
+        correctAttempts + incorrectAttempts
+    }
+    
+    var successRate: Double {
+        guard totalAttempts > 0 else { return 0 }
+        return Double(correctAttempts) / Double(totalAttempts)
+    }
+    
+    var successPercentage: Int {
+        Int(successRate * 100)
+    }
 
     init(questionAssetImg: String?, answer: String?, languageCode: String? = nil, exerciseType: ExerciseType = .keyboard, module: QuizModule?) {
         self.questionAssetImg = questionAssetImg
@@ -45,5 +63,16 @@ final class QuizExercise {
         self.languageCode = languageCode
         self.exerciseTypeRaw = exerciseType.rawValue
         self.module = module
+        self.correctAttempts = 0
+        self.incorrectAttempts = 0
+    }
+    
+    // Methods to record attempts
+    func recordCorrectAttempt() {
+        correctAttempts += 1
+    }
+    
+    func recordIncorrectAttempt() {
+        incorrectAttempts += 1
     }
 }
