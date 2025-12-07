@@ -17,12 +17,14 @@ struct MainView: View {
     @AppStorage("points") private var points: Int = 0
     @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
     
+    @Query(sort: \QuizModule.order) private var modules: [QuizModule]
     @Query private var exercises: [QuizExercise]
 
     // MARK: - View State
     @State private var scoreForActivity: Int? = nil
     @State private var activityType = 0
     @State private var currentExercise: QuizExercise? = nil
+    @State private var currentModuleIndex: Int = 0
     @State private var childID: UUID = UUID() // Forces view recreation
     @State private var showRewardSheet: Bool = false
     
@@ -60,8 +62,8 @@ struct MainView: View {
                     generateNewActivity()
                 }
             }
-            .onChange(of: exercises) {
-                if currentExercise == nil && !exercises.isEmpty {
+            .onChange(of: modules) {
+                if currentExercise == nil && !modules.isEmpty {
                     generateNewActivity()
                 }
             }
@@ -100,6 +102,28 @@ extension MainView {
 
             Spacer()
             
+            // Module Progress Indicator
+            if !modules.isEmpty, let currentModule = currentModule {
+                VStack(spacing: 2) {
+                    Text(currentModule.title)
+                        .font(.caption2)
+                        .foregroundStyle(SleepTheme.textSecondary)
+                    Text("Module \(currentModuleIndex + 1)/\(modules.count)")
+                        .font(.caption2)
+                        .fontWeight(.bold)
+                        .foregroundStyle(SleepTheme.textPrimary)
+                }
+                .padding(.vertical, 6)
+                .padding(.horizontal, 12)
+                .background(.ultraThinMaterial)
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule().stroke(Color.white.opacity(0.1), lineWidth: 1)
+                )
+            }
+            
+            Spacer()
+            
             // Settings Gear (Protected)
             ProtectedLink {
                 Image(systemName: "gearshape.fill")
@@ -117,43 +141,135 @@ extension MainView {
     
     // The Center Area
     var activityStage: some View {
-        ZStack {
-            if let exercise = currentExercise {
-                // Show the appropriate activity based on exercise type
-                Group {
-                    switch exercise.exerciseType {
-                    case .keyboard:
-                        KeyboardTypingView(exercise: exercise) { score in
-                            handleActivityCompletion(score: score)
-                        }
-                    case .dragAndDrop:
-                        DragAndDropTypingView(exercise: exercise) { score in
-                            handleActivityCompletion(score: score)
+        VStack(spacing: 0) {
+            ZStack {
+                if let exercise = currentExercise {
+                    // Show the appropriate activity based on exercise type
+                    Group {
+                        switch exercise.exerciseType {
+                        case .keyboard:
+                            KeyboardTypingView(exercise: exercise) { score in
+                                handleActivityCompletion(score: score)
+                            }
+                        case .dragAndDrop:
+                            DragAndDropTypingView(exercise: exercise) { score in
+                                handleActivityCompletion(score: score)
+                            }
                         }
                     }
+                    .id(childID) // Force redraw when ID changes
+                    
+                } else {
+                    // Empty State
+                    VStack(spacing: 15) {
+                        if modules.isEmpty {
+                            Image(systemName: "books.vertical.fill")
+                                .font(.system(size: 50))
+                                .foregroundStyle(SleepTheme.textSecondary)
+                            Text("No exercises ready yet.")
+                                .font(.headline)
+                                .foregroundStyle(SleepTheme.textPrimary)
+                            Text("Add some exercises in Settings.")
+                                .font(.caption)
+                                .foregroundStyle(SleepTheme.textSecondary)
+                        } else if currentModuleIndex >= modules.count {
+                            // All modules completed!
+                            Image(systemName: "star.circle.fill")
+                                .font(.system(size: 60))
+                                .foregroundStyle(.yellow)
+                            Text("All Modules Completed! 🎉")
+                                .font(.title2)
+                                .fontWeight(.bold)
+                                .foregroundStyle(SleepTheme.textPrimary)
+                            Text("You've finished all \(modules.count) modules!")
+                                .font(.caption)
+                                .foregroundStyle(SleepTheme.textSecondary)
+                            
+                            Button {
+                                resetProgress()
+                            } label: {
+                                Text("Start Over")
+                                    .font(.headline)
+                                    .foregroundColor(.white)
+                                    .padding(.vertical, 12)
+                                    .padding(.horizontal, 24)
+                                    .background(Color.blue)
+                                    .clipShape(Capsule())
+                            }
+                            .padding(.top, 8)
+                        } else {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 50))
+                                .foregroundStyle(.green)
+                            Text("Module Complete!")
+                                .font(.headline)
+                                .foregroundStyle(SleepTheme.textPrimary)
+                            if let module = currentModule {
+                                Text("\(module.title)")
+                                    .font(.title3)
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(SleepTheme.textPrimary)
+                            }
+                        }
+                    }
+                    .padding(40)
+                    .background(.ultraThinMaterial)
+                    .cornerRadius(20)
                 }
-                .id(childID) // Force redraw when ID changes
-                
-            } else {
-                // Empty State
-                VStack(spacing: 15) {
-                    Image(systemName: "books.vertical.fill")
-                        .font(.system(size: 50))
-                        .foregroundStyle(SleepTheme.textSecondary)
-                    Text("No exercises ready yet.")
-                        .font(.headline)
-                        .foregroundStyle(SleepTheme.textPrimary)
-                    Text("Add some exercises in Settings.")
-                        .font(.caption)
-                        .foregroundStyle(SleepTheme.textSecondary)
-                }
-                .padding(40)
-                .background(.ultraThinMaterial)
-                .cornerRadius(20)
+            }
+            .frame(maxWidth: .infinity)
+            
+            // Module Progress Bar
+            if let module = currentModule, currentExercise != nil {
+                moduleProgressBar(for: module)
+                    .padding(.horizontal)
+                    .padding(.top, 8)
             }
         }
-        .frame(maxWidth: .infinity)
         .padding(.horizontal)
+    }
+    
+    // Module Progress Bar
+    func moduleProgressBar(for module: QuizModule) -> some View {
+        let completed = module.exercises.filter { isExerciseCompleted($0) }.count
+        let total = module.exercises.count
+        let progress = total > 0 ? Double(completed) / Double(total) : 0
+        
+        return VStack(spacing: 6) {
+            HStack {
+                Text("Module Progress")
+                    .font(.caption2)
+                    .foregroundStyle(SleepTheme.textSecondary)
+                Spacer()
+                Text("\(completed)/\(total)")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(SleepTheme.textPrimary)
+            }
+            
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    // Background
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color.white.opacity(0.2))
+                    
+                    // Progress
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.green, Color.green.opacity(0.8)],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(width: geometry.size.width * progress)
+                }
+            }
+            .frame(height: 8)
+        }
+        .padding(12)
+        .background(.ultraThinMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
     
     // The Bottom Bar
@@ -244,13 +360,79 @@ extension MainView {
     }
 
     func generateNewActivity() {
-        if let exercise = exercises.randomElement() {
+        // Find the current module we should be working on
+        guard !modules.isEmpty else {
+            currentExercise = nil
+            return
+        }
+        
+        // Find the first incomplete module
+        var foundModule = false
+        for (index, module) in modules.enumerated() {
+            if hasIncompleteExercises(in: module) {
+                currentModuleIndex = index
+                foundModule = true
+                break
+            }
+        }
+        
+        // If no incomplete modules found, we've completed everything
+        if !foundModule {
+            currentModuleIndex = modules.count
+            currentExercise = nil
+            return
+        }
+        
+        // Get the current module
+        guard currentModuleIndex < modules.count else {
+            currentExercise = nil
+            return
+        }
+        
+        let currentModule = modules[currentModuleIndex]
+        
+        // Get incomplete exercises from current module
+        let incompleteExercises = currentModule.exercises.filter { !isExerciseCompleted($0) }
+        
+        // Select a random incomplete exercise
+        if let exercise = incompleteExercises.randomElement() {
             withAnimation {
                 scoreForActivity = nil
                 currentExercise = exercise
                 childID = UUID()
             }
+        } else {
+            // No incomplete exercises in current module, this shouldn't happen
+            // but handle it gracefully
+            currentExercise = nil
         }
+    }
+    
+    // Helper to check if a module has incomplete exercises
+    private func hasIncompleteExercises(in module: QuizModule) -> Bool {
+        return module.exercises.contains { !isExerciseCompleted($0) }
+    }
+    
+    // Helper to check if an exercise is completed
+    // An exercise is considered complete when it has at least one correct attempt
+    private func isExerciseCompleted(_ exercise: QuizExercise) -> Bool {
+        return exercise.correctAttempts > 0
+    }
+    
+    // Computed property to get current module
+    private var currentModule: QuizModule? {
+        guard currentModuleIndex < modules.count else { return nil }
+        return modules[currentModuleIndex]
+    }
+    
+    // Reset progress to start over
+    private func resetProgress() {
+        for exercise in exercises {
+            exercise.correctAttempts = 0
+            exercise.incorrectAttempts = 0
+        }
+        currentModuleIndex = 0
+        generateNewActivity()
     }
 }
 
