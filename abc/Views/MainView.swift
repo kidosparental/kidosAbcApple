@@ -102,24 +102,59 @@ extension MainView {
 
             Spacer()
             
-            // Module Progress Indicator
+            // Module Progress Indicator with Progress Bar
             if !modules.isEmpty, let currentModule = currentModule {
-                VStack(spacing: 2) {
-                    Text(currentModule.title)
-                        .font(.caption2)
-                        .foregroundStyle(SleepTheme.textSecondary)
-                    Text("Module \(currentModuleIndex + 1)/\(modules.count)")
-                        .font(.caption2)
-                        .fontWeight(.bold)
-                        .foregroundStyle(SleepTheme.textPrimary)
+                VStack(spacing: 4) {
+                    HStack(spacing: 8) {
+                        Text(currentModule.title)
+                            .font(.caption2)
+                            .foregroundStyle(SleepTheme.textSecondary)
+                            .lineLimit(1)
+                        
+                        Text("Module \(currentModuleIndex + 1)/\(modules.count)")
+                            .font(.caption2)
+                            .fontWeight(.bold)
+                            .foregroundStyle(SleepTheme.textPrimary)
+                    }
+                    
+                    // Progress bar
+                    if currentExercise != nil {
+                        let completed = currentModule.exercises.filter { isExerciseCompleted($0) }.count
+                        let total = currentModule.exercises.count
+                        let progress = total > 0 ? Double(completed) / Double(total) : 0
+                        
+                        HStack(spacing: 4) {
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    // Background
+                                    RoundedRectangle(cornerRadius: 2)
+                                        .fill(Color.white.opacity(0.2))
+                                    
+                                    // Progress
+                                    RoundedRectangle(cornerRadius: 2)
+                                        .fill(Color.green)
+                                        .frame(width: geo.size.width * progress)
+                                }
+                            }
+                            .frame(height: 4)
+                            
+                            Text("\(completed)/\(total)")
+                                .font(.system(size: 9))
+                                .fontWeight(.bold)
+                                .foregroundStyle(SleepTheme.textPrimary)
+                                .monospacedDigit()
+                        }
+                    }
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 8)
                 .padding(.horizontal, 12)
                 .background(.ultraThinMaterial)
-                .clipShape(Capsule())
+                .clipShape(RoundedRectangle(cornerRadius: 12))
                 .overlay(
-                    Capsule().stroke(Color.white.opacity(0.1), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.1), lineWidth: 1)
                 )
+                .shadow(radius: 5)
+                .frame(maxWidth: 200)
             }
             
             Spacer()
@@ -136,140 +171,89 @@ extension MainView {
                 SettingsView()
             }
         }
-        .padding()
+        .padding(.horizontal)
+        .padding(.top)
     }
     
     // The Center Area
     var activityStage: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                if let exercise = currentExercise {
-                    // Show the appropriate activity based on exercise type
-                    Group {
-                        switch exercise.exerciseType {
-                        case .keyboard:
-                            KeyboardTypingView(exercise: exercise) { score in
-                                handleActivityCompletion(score: score)
-                            }
-                        case .dragAndDrop:
-                            DragAndDropTypingView(exercise: exercise) { score in
-                                handleActivityCompletion(score: score)
-                            }
+        ZStack {
+            if let exercise = currentExercise {
+                // Show the appropriate activity based on exercise type
+                Group {
+                    switch exercise.exerciseType {
+                    case .keyboard:
+                        KeyboardTypingView(exercise: exercise) { score in
+                            handleActivityCompletion(score: score)
+                        }
+                    case .dragAndDrop:
+                        DragAndDropTypingView(exercise: exercise) { score in
+                            handleActivityCompletion(score: score)
                         }
                     }
-                    .id(childID) // Force redraw when ID changes
-                    
-                } else {
-                    // Empty State
-                    VStack(spacing: 15) {
-                        if modules.isEmpty {
-                            Image(systemName: "books.vertical.fill")
-                                .font(.system(size: 50))
-                                .foregroundStyle(SleepTheme.textSecondary)
-                            Text("No exercises ready yet.")
+                }
+                .id(childID) // Force redraw when ID changes
+                
+            } else {
+                // Empty State
+                VStack(spacing: 15) {
+                    if modules.isEmpty {
+                        Image(systemName: "books.vertical.fill")
+                            .font(.system(size: 50))
+                            .foregroundStyle(SleepTheme.textSecondary)
+                        Text("No exercises ready yet.")
+                            .font(.headline)
+                            .foregroundStyle(SleepTheme.textPrimary)
+                        Text("Add some exercises in Settings.")
+                            .font(.caption)
+                            .foregroundStyle(SleepTheme.textSecondary)
+                    } else if currentModuleIndex >= modules.count {
+                        // All modules completed!
+                        Image(systemName: "star.circle.fill")
+                            .font(.system(size: 60))
+                            .foregroundStyle(.yellow)
+                        Text("All Modules Completed! 🎉")
+                            .font(.title2)
+                            .fontWeight(.bold)
+                            .foregroundStyle(SleepTheme.textPrimary)
+                        Text("You've finished all \(modules.count) modules!")
+                            .font(.caption)
+                            .foregroundStyle(SleepTheme.textSecondary)
+                        
+                        Button {
+                            resetProgress()
+                        } label: {
+                            Text("Start Over")
                                 .font(.headline)
-                                .foregroundStyle(SleepTheme.textPrimary)
-                            Text("Add some exercises in Settings.")
-                                .font(.caption)
-                                .foregroundStyle(SleepTheme.textSecondary)
-                        } else if currentModuleIndex >= modules.count {
-                            // All modules completed!
-                            Image(systemName: "star.circle.fill")
-                                .font(.system(size: 60))
-                                .foregroundStyle(.yellow)
-                            Text("All Modules Completed! 🎉")
-                                .font(.title2)
+                                .foregroundColor(.white)
+                                .padding(.vertical, 12)
+                                .padding(.horizontal, 24)
+                                .background(Color.green)
+                                .clipShape(Capsule())
+                        }
+                        .padding(.top, 8)
+                    } else {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 50))
+                            .foregroundStyle(.green)
+                        Text("Module Complete!")
+                            .font(.headline)
+                            .foregroundStyle(SleepTheme.textPrimary)
+                        if let module = currentModule {
+                            Text("\(module.title)")
+                                .font(.title3)
                                 .fontWeight(.bold)
                                 .foregroundStyle(SleepTheme.textPrimary)
-                            Text("You've finished all \(modules.count) modules!")
-                                .font(.caption)
-                                .foregroundStyle(SleepTheme.textSecondary)
-                            
-                            Button {
-                                resetProgress()
-                            } label: {
-                                Text("Start Over")
-                                    .font(.headline)
-                                    .foregroundColor(.white)
-                                    .padding(.vertical, 12)
-                                    .padding(.horizontal, 24)
-                                    .background(Color.blue)
-                                    .clipShape(Capsule())
-                            }
-                            .padding(.top, 8)
-                        } else {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 50))
-                                .foregroundStyle(.green)
-                            Text("Module Complete!")
-                                .font(.headline)
-                                .foregroundStyle(SleepTheme.textPrimary)
-                            if let module = currentModule {
-                                Text("\(module.title)")
-                                    .font(.title3)
-                                    .fontWeight(.bold)
-                                    .foregroundStyle(SleepTheme.textPrimary)
-                            }
                         }
                     }
-                    .padding(40)
-                    .background(.ultraThinMaterial)
-                    .cornerRadius(20)
                 }
-            }
-            .frame(maxWidth: .infinity)
-            
-            // Module Progress Bar
-            if let module = currentModule, currentExercise != nil {
-                moduleProgressBar(for: module)
-                    .padding(.horizontal)
-                    .padding(.top, 8)
+                .padding(40)
+                .background(.ultraThinMaterial)
+                .cornerRadius(20)
             }
         }
+        .frame(maxWidth: .infinity)
         .padding(.horizontal)
-    }
-    
-    // Module Progress Bar
-    func moduleProgressBar(for module: QuizModule) -> some View {
-        let completed = module.exercises.filter { isExerciseCompleted($0) }.count
-        let total = module.exercises.count
-        let progress = total > 0 ? Double(completed) / Double(total) : 0
-        
-        return VStack(spacing: 6) {
-            HStack {
-                Text("Module Progress")
-                    .font(.caption2)
-                    .foregroundStyle(SleepTheme.textSecondary)
-                Spacer()
-                Text("\(completed)/\(total)")
-                    .font(.caption2)
-                    .fontWeight(.bold)
-                    .foregroundStyle(SleepTheme.textPrimary)
-            }
-            
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    // Background
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.white.opacity(0.2))
-                    
-                    // Progress
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.green, Color.green.opacity(0.8)],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: geometry.size.width * progress)
-                }
-            }
-            .frame(height: 8)
-        }
-        .padding(12)
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
     
     // The Bottom Bar

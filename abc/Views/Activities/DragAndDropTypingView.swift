@@ -67,8 +67,8 @@ struct DragAndDropTypingView: View {
                 )
                 .ignoresSafeArea()
                 
-                // Main content
-                if verticalSizeClass == .compact {
+                // Main content - use width/height ratio for better iPad landscape detection
+                if geo.size.width > geo.size.height {
                     landscapeLayout(size: geo.size)
                 } else {
                     portraitLayout(size: geo.size)
@@ -106,11 +106,12 @@ struct DragAndDropTypingView: View {
         
         // Determine available width based on orientation
         let availableWidth: CGFloat
+        let isLandscape = size.width > size.height
         
-        if verticalSizeClass == .compact {
-            // Landscape: Letters are on the right side, image takes ~40% + spacing
-            let imageWidth = size.width * 0.4
-            let layoutSpacing: CGFloat = 30 // HStack spacing between image and letter area
+        if isLandscape {
+            // Landscape: Letters are on the right side, image takes ~50% + spacing
+            let imageWidth = size.width * 0.5
+            let layoutSpacing: CGFloat = 20 // HStack spacing between image and letter area
             let sideMargin: CGFloat = 40 // Trailing padding
             availableWidth = size.width - imageWidth - layoutSpacing - sideMargin
         } else {
@@ -138,17 +139,27 @@ struct DragAndDropTypingView: View {
     
     // 📱 Portrait: Everything stacked vertically
     func portraitLayout(size: CGSize) -> some View {
-        VStack(spacing: 30) {
+        VStack(spacing: 12) {
             // Image with speaker button
-            ZStack(alignment: .topTrailing) {
+            HStack {
+                Spacer()
+                
                 KidosImage(data: $imageData)
-
-                // Speaker button - only show if languageCode is present
+                    .frame(height: 150)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
+                
+                Spacer()
+                
+                // Speaker button to the right
                 if exercise.languageCode != nil {
-                    SpeakerButton {
-                        speakWord()
+                    VStack {
+                        SpeakerButton {
+                            speakWord()
+                        }
+                        Spacer()
                     }
-                    .padding()
+                    .frame(height: 150)
                 }
             }
             .padding(.horizontal)
@@ -168,30 +179,30 @@ struct DragAndDropTypingView: View {
     
     // 📺 Landscape: Image Left, Interactive Elements Right
     func landscapeLayout(size: CGSize) -> some View {
-        HStack(spacing: 30) {
+        HStack(spacing: 20) {
             // Left: Image with speaker button
-            VStack {
-                ZStack(alignment: .topTrailing) {
-                    KidosImage(data: $imageData)
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: size.width * 0.4)
-                        .background(
-                            RoundedRectangle(cornerRadius: 20)
-                                .fill(Color(hex: "5D4037").opacity(0.4))
-                                .shadow(color: .black.opacity(0.5), radius: 15, x: 0, y: 8)
-                        )
-                    
-                    // Speaker button - only show if languageCode is present
-                    if exercise.languageCode != nil {
-                        SpeakerButton {
-                            speakWord()
-                        }
-                        .padding()
+            VStack(spacing: 12) {
+                Spacer()
+                
+                KidosImage(data: $imageData)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: size.width * 0.5, maxHeight: size.height * 0.85)
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                    .shadow(color: .black.opacity(0.5), radius: 15, x: 0, y: 8)
+                
+                // Speaker button below image - only show if languageCode is present
+                if exercise.languageCode != nil {
+                    SpeakerButton {
+                        speakWord()
                     }
+                    .padding(.top, 8)
                 }
-                .padding()
+                
                 Spacer()
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 20)
+            .frame(width: size.width * 0.5)
             
             // Right: Letters & Drop Zones
             VStack(spacing: 30) {
@@ -206,7 +217,7 @@ struct DragAndDropTypingView: View {
                 Spacer()
             }
             .frame(maxWidth: .infinity)
-            .padding(.trailing)
+            .padding(.trailing, 16)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

@@ -49,8 +49,8 @@ struct KeyboardTypingView: View {
                 )
                 .ignoresSafeArea()
                 
-                // Main content
-                if verticalSizeClass == .compact {
+                // Main content - use width/height ratio for better iPad landscape detection
+                if geo.size.width > geo.size.height {
                     landscapeLayout(size: geo.size)
                 } else {
                     portraitLayout(size: geo.size)
@@ -145,30 +145,30 @@ struct KeyboardTypingView: View {
     
     // 📺 Landscape: Image Left, Interactive Elements Right
     func landscapeLayout(size: CGSize) -> some View {
-        HStack(spacing: 30) {
+        HStack(spacing: 20) {
             // Left: Image with speaker button
-            VStack {
-                ZStack(alignment: .topTrailing) {
-                    KidosImage(data: $imageData)
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: size.width * 0.4)
-                        .background(
-                            RoundedRectangle(cornerRadius: 20)
-                                .fill(Color(hex: "5D4037").opacity(0.4))
-                                .shadow(color: .black.opacity(0.5), radius: 15, x: 0, y: 8)
-                        )
-                    
-                    // Speaker button - only show if languageCode is present
-                    if exercise.languageCode != nil {
-                        SpeakerButton {
-                            speakWord()
-                        }
-                        .padding()
+            VStack(spacing: 12) {
+                Spacer()
+                
+                KidosImage(data: $imageData)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: size.width * 0.5, maxHeight: size.height * 0.85)
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                    .shadow(color: .black.opacity(0.5), radius: 15, x: 0, y: 8)
+                
+                // Speaker button below image - only show if languageCode is present
+                if exercise.languageCode != nil {
+                    SpeakerButton {
+                        speakWord()
                     }
+                    .padding(.top, 8)
                 }
-                .padding()
+                
                 Spacer()
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 20)
+            .frame(width: size.width * 0.5)
             
             // Right: Typing area
             VStack(spacing: 30) {
@@ -179,7 +179,7 @@ struct KeyboardTypingView: View {
                 Spacer()
             }
             .frame(maxWidth: .infinity)
-            .padding(.trailing)
+            .padding(.trailing, 16)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
