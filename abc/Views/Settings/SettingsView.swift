@@ -262,6 +262,7 @@ struct SettingsView: View {
                 if !exerciseExists {
                     let newExercise = QuizExercise(
                         questionAssetImg: word,  // Use word as image asset name
+                        hint: "D O G",
                         answer: word,
                         languageCode: selectedLanguageCode,
                         exerciseType: selectedExerciseType,
@@ -343,32 +344,7 @@ struct LanguageSelectionView: View {
     private var languageSelectionStep: some View {
         VStack(spacing: 0) {
             List {
-                Section {
-                    Button {
-                        selectedLanguageCode = nil
-                        currentStep = 2
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("No Audio")
-                                    .foregroundStyle(.primary)
-                                    .font(.body)
-                                Text("Silent exercises without speech")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .foregroundStyle(.secondary)
-                                .font(.caption)
-                        }
-                    }
-                } header: {
-                    Text("Audio Options")
-                } footer: {
-                    Text("Select 'No Audio' if you don't want speech support for these exercises.")
-                }
-                
+
                 Section {
                     ForEach(supportedLanguages, id: \.code) { language in
                         Button {

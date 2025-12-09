@@ -124,13 +124,6 @@ struct KeyboardTypingView: View {
                         .frame(maxHeight: 200)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                         .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
-                    
-                    // Speaker button below image - only show if languageCode is present
-                    if exercise.languageCode != nil {
-                        SpeakerButton {
-                            speakWord()
-                        }
-                    }
                 }
                 .padding(.horizontal)
                 .padding(.top, 20)
@@ -155,15 +148,7 @@ struct KeyboardTypingView: View {
                     .frame(maxWidth: size.width * 0.5, maxHeight: size.height * 0.85)
                     .clipShape(RoundedRectangle(cornerRadius: 20))
                     .shadow(color: .black.opacity(0.5), radius: 15, x: 0, y: 8)
-                
-                // Speaker button below image - only show if languageCode is present
-                if exercise.languageCode != nil {
-                    SpeakerButton {
-                        speakWord()
-                    }
-                    .padding(.top, 8)
-                }
-                
+
                 Spacer()
             }
             .padding(.horizontal, 16)

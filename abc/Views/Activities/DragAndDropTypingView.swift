@@ -136,7 +136,7 @@ struct DragAndDropTypingView: View {
     }
 
     // MARK: - Layouts
-    
+
     // 📱 Portrait: Everything stacked vertically
     func portraitLayout(size: CGSize) -> some View {
         VStack(spacing: 12) {
@@ -151,16 +151,6 @@ struct DragAndDropTypingView: View {
                 
                 Spacer()
                 
-                // Speaker button to the right
-                if exercise.languageCode != nil {
-                    VStack {
-                        SpeakerButton {
-                            speakWord()
-                        }
-                        Spacer()
-                    }
-                    .frame(height: 150)
-                }
             }
             .padding(.horizontal)
             .padding(.top, 20)
@@ -189,15 +179,8 @@ struct DragAndDropTypingView: View {
                     .frame(maxWidth: size.width * 0.5, maxHeight: size.height * 0.85)
                     .clipShape(RoundedRectangle(cornerRadius: 20))
                     .shadow(color: .black.opacity(0.5), radius: 15, x: 0, y: 8)
-                
-                // Speaker button below image - only show if languageCode is present
-                if exercise.languageCode != nil {
-                    SpeakerButton {
-                        speakWord()
-                    }
-                    .padding(.top, 8)
-                }
-                
+
+
                 Spacer()
             }
             .padding(.horizontal, 16)
@@ -612,59 +595,3 @@ struct SuccessOverlay: View {
     }
 }
 
-// MARK: - Speaker Button
-struct SpeakerButton: View {
-    let action: () -> Void
-    @State private var isPressed = false
-    
-    var body: some View {
-        Button(action: {
-            action()
-        }) {
-            ZStack {
-                // Background circle
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [Color(hex: "FFCC80"), Color(hex: "FFB74D")],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 56, height: 56)
-                
-                // Border
-                Circle()
-                    .strokeBorder(Color(hex: "FF9800").opacity(0.6), lineWidth: 2)
-                    .frame(width: 56, height: 56)
-                
-                // Speaker icon
-                Image(systemName: "speaker.wave.3.fill")
-                    .font(.system(size: 24))
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [Color(hex: "3E2723"), Color(hex: "5D4037")],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-            }
-            .scaleEffect(isPressed ? 0.9 : 1.0)
-            .shadow(color: .black.opacity(0.4), radius: 8, x: 0, y: 4)
-        }
-        .buttonStyle(PlainButtonStyle())
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    withAnimation(.spring(response: 0.2, dampingFraction: 0.6)) {
-                        isPressed = true
-                    }
-                }
-                .onEnded { _ in
-                    withAnimation(.spring(response: 0.2, dampingFraction: 0.6)) {
-                        isPressed = false
-                    }
-                }
-        )
-    }
-}

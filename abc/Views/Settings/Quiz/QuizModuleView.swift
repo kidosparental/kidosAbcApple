@@ -370,6 +370,7 @@ struct AddExerciseView: View {
         
         let exercise = QuizExercise(
             questionAssetImg: imagePath,
+            hint: nil, //TODO: must be able to add hint
             answer: answer.isEmpty ? nil : answer,
             exerciseType: exerciseType,
             module: module

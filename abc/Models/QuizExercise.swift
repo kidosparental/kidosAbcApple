@@ -24,11 +24,15 @@ enum ExerciseType: String, Codable, CaseIterable {
 
 @Model
 final class QuizExercise {
-    var questionAssetImg: String?
-    var answer: String?
-    var languageCode: String?
     var exerciseTypeRaw: String = ExerciseType.keyboard.rawValue
     var module: QuizModule?
+
+    var questionAssetImg: String?
+
+    var hint: String?
+    var languageCode: String?
+
+    var answer: String?
     
     // Statistics tracking
     var correctAttempts: Int = 0
@@ -57,8 +61,9 @@ final class QuizExercise {
         Int(successRate * 100)
     }
 
-    init(questionAssetImg: String?, answer: String?, languageCode: String? = nil, exerciseType: ExerciseType = .keyboard, module: QuizModule?) {
+    init(questionAssetImg: String?, hint: String?, answer: String?, languageCode: String? = nil, exerciseType: ExerciseType = .keyboard, module: QuizModule?) {
         self.questionAssetImg = questionAssetImg
+        self.hint = hint
         self.answer = answer
         self.languageCode = languageCode
         self.exerciseTypeRaw = exerciseType.rawValue
