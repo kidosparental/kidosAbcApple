@@ -41,14 +41,6 @@ struct KeyboardTypingView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                // Background gradient - warm brown tones
-                LinearGradient(
-                    colors: [Color(hex: "3E2723"), Color(hex: "1B0000")],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .ignoresSafeArea()
-                
                 // Main content - use width/height ratio for better iPad landscape detection
                 if geo.size.width > geo.size.height {
                     landscapeLayout(size: geo.size)

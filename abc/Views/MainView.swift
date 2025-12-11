@@ -31,14 +31,25 @@ struct MainView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                // 1. Global Background (Sleep Theme)
-                RadialGradient(
-                    gradient: Gradient(colors: [SleepTheme.backgroundTop, SleepTheme.backgroundBottom]),
-                    center: .center,
-                    startRadius: 2,
-                    endRadius: 650
-                )
-                .ignoresSafeArea()
+                // 1. Global Background - Use exercise gradient when exercise is active, otherwise use Sleep Theme
+                if currentExercise != nil {
+                    // Warm brown gradient for exercises
+                    LinearGradient(
+                        colors: [Color(hex: "3E2723"), Color(hex: "1B0000")],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    .ignoresSafeArea()
+                } else {
+                    // Sleep Theme for empty states
+                    RadialGradient(
+                        gradient: Gradient(colors: [SleepTheme.backgroundTop, SleepTheme.backgroundBottom]),
+                        center: .center,
+                        startRadius: 2,
+                        endRadius: 650
+                    )
+                    .ignoresSafeArea()
+                }
 
                 VStack(spacing: 0) {
                     // 2. Top HUD (Score & Settings)
