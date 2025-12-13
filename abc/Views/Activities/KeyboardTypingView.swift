@@ -182,44 +182,29 @@ struct KeyboardTypingView: View {
                     .fill(Color(hex: "4E342E").opacity(0.6))
                     .shadow(color: .black.opacity(0.3), radius: 15, x: 0, y: 8)
             )
+            .contentShape(Rectangle())
             .onTapGesture {
                 isTextFieldFocused = true
             }
             
-            // Show keyboard prompt if not focused and no text typed
-            if !isTextFieldFocused && typedText.isEmpty {
-                Button {
-                    isTextFieldFocused = true
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "keyboard")
-                            .font(.title3)
-                        Text("Tap to Type")
-                            .font(.headline)
-                    }
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-                    .background(
-                        LinearGradient(
-                            colors: [Color.blue, Color.blue.opacity(0.8)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .clipShape(Capsule())
-                    .shadow(color: .blue.opacity(0.4), radius: 10, x: 0, y: 5)
-                }
-                .transition(.scale.combined(with: .opacity))
-            }
             
             // Hidden text field for keyboard input
+            // Keep small size (not 0x0) so it can properly receive focus
             TextField("", text: $typedText)
                 .textInputAutocapitalization(.characters)
                 .disableAutocorrection(true)
+                .autocorrectionDisabled(true)
+                .keyboardType(.asciiCapable)
                 .focused($isTextFieldFocused)
-                .opacity(0)
-                .frame(width: 0, height: 0)
+                .frame(width: 1, height: 1)
+                .opacity(0.001)
+                .accessibilityHidden(true)
+        }
+        .onAppear {
+            // Auto-focus when view appears for better UX
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                isTextFieldFocused = true
+            }
         }
     }
     
@@ -228,6 +213,9 @@ struct KeyboardTypingView: View {
     private func setupGame() {
         targetWord = (exercise.answer ?? "").uppercased()
         typedText = ""
+        showSuccess = false
+        wrongAttempts = 0
+        shakeOffset = 0
         
         // Load image data from asset name
         if let assetName = exercise.questionAssetImg {
@@ -263,7 +251,7 @@ struct KeyboardTypingView: View {
         // Limit to target word length
         if filtered.count > targetWord.count {
             typedText = String(filtered.prefix(targetWord.count))
-        } else {
+        } else if filtered != typedText {
             typedText = filtered
         }
         
@@ -320,6 +308,8 @@ struct KeyboardTypingView: View {
                 withAnimation {
                     typedText = ""
                 }
+                // Keep keyboard focused so user can try again
+                isTextFieldFocused = true
             }
         }
     }
