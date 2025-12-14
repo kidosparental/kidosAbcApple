@@ -19,7 +19,6 @@ struct KeyboardTypingView: View {
     // MARK: - State Properties
     @State private var targetWord = ""
     @State private var typedText = ""
-    @State private var imageData: Data?
     
     // Success state
     @State private var showSuccess = false
@@ -33,9 +32,6 @@ struct KeyboardTypingView: View {
     
     // Adaptive sizing
     @State private var letterSize: CGFloat = 70
-    
-    // Text-to-speech
-    private let speechSynthesizer = AVSpeechSynthesizer()
 
     // MARK: - View Body
     var body: some View {
@@ -112,7 +108,7 @@ struct KeyboardTypingView: View {
             VStack(spacing: 20) {
                 // Image with speaker button
                 VStack(spacing: 8) {
-                    KidosImage(data: $imageData)
+                    KidosImage(exercise: exercise)
                         .frame(maxHeight: 200)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                         .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
@@ -135,7 +131,7 @@ struct KeyboardTypingView: View {
             VStack(spacing: 12) {
                 Spacer()
                 
-                KidosImage(data: $imageData)
+                KidosImage(exercise: exercise)
                     .aspectRatio(contentMode: .fit)
                     .frame(maxWidth: size.width * 0.5, maxHeight: size.height * 0.85)
                     .clipShape(RoundedRectangle(cornerRadius: 20))
@@ -216,29 +212,6 @@ struct KeyboardTypingView: View {
         showSuccess = false
         wrongAttempts = 0
         shakeOffset = 0
-        
-        // Load image data from asset name
-        if let assetName = exercise.questionAssetImg {
-            loadImageData(from: assetName)
-        }
-    }
-    
-    private func loadImageData(from assetName: String) {
-        // Try to load from bundle using asset name
-        if let image = UIImage(named: assetName) {
-            imageData = image.pngData()
-        }
-        // If not found in bundle, try loading as a file from document directory
-        else if let documentsDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
-            let fileURL = documentsDirectory.appendingPathComponent(assetName)
-            if let data = try? Data(contentsOf: fileURL) {
-                imageData = data
-            } else {
-                imageData = nil
-            }
-        } else {
-            imageData = nil
-        }
     }
     
     private func handleTextChange(_ newValue: String) {
@@ -312,33 +285,6 @@ struct KeyboardTypingView: View {
                 isTextFieldFocused = true
             }
         }
-    }
-    
-    // MARK: - Text to Speech
-    private func speakWord() {
-        // Stop any ongoing speech
-        if speechSynthesizer.isSpeaking {
-            speechSynthesizer.stopSpeaking(at: .immediate)
-        }
-        
-        // Create utterance with the answer
-        guard let answer = exercise.answer else { return }
-        
-        let utterance = AVSpeechUtterance(string: answer)
-        
-        // Use the exercise's languageCode if available, otherwise default to en-US
-        let language = exercise.languageCode ?? "en-US"
-        utterance.voice = AVSpeechSynthesisVoice(language: language)
-        utterance.rate = 0.4 // Slower speed for children
-        utterance.pitchMultiplier = 1.1 // Slightly higher pitch
-        utterance.volume = 1.0
-        
-        // Speak
-        speechSynthesizer.speak(utterance)
-        
-        // Haptic feedback
-        let generator = UIImpactFeedbackGenerator(style: .light)
-        generator.impactOccurred()
     }
 }
 

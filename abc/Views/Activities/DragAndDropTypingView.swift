@@ -35,7 +35,6 @@ struct DragAndDropTypingView: View {
     @State private var allLetters: [DraggableLetter] = []
     @State private var slots: [DraggableLetter?] = []
     @State private var targetWord = ""
-    @State private var imageData: Data?
     
     // Stores the screen location (frame) of every slot
     @State private var dropZones: [Int: CGRect] = [:]
@@ -136,7 +135,7 @@ struct DragAndDropTypingView: View {
             HStack {
                 Spacer()
                 
-                KidosImage(data: $imageData)
+                KidosImage(exercise: exercise)
                     .aspectRatio(contentMode: .fit)
                     .frame(maxWidth: size.width * 0.85, maxHeight: size.height * 0.35)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
@@ -167,7 +166,7 @@ struct DragAndDropTypingView: View {
             VStack(spacing: 12) {
                 Spacer()
                 
-                KidosImage(data: $imageData)
+                KidosImage(exercise: exercise)
                     .aspectRatio(contentMode: .fit)
                     .frame(maxWidth: size.width * 0.5, maxHeight: size.height * 0.85)
                     .clipShape(RoundedRectangle(cornerRadius: 20))
@@ -283,30 +282,6 @@ struct DragAndDropTypingView: View {
         targetWord = (exercise.answer ?? "").uppercased()
         allLetters = targetWord.map { DraggableLetter(text: String($0)) }.shuffled()
         slots = Array(repeating: nil, count: targetWord.count)
-        
-        // Load image data from asset name
-        if let assetName = exercise.questionAssetImg {
-            loadImageData(from: assetName)
-        }
-    }
-    
-    private func loadImageData(from assetName: String) {
-        // Try to load from bundle using asset name
-        if let image = UIImage(named: assetName) {
-            imageData = image.pngData()
-        }
-        // If not found in bundle, try loading as a file from document directory
-        else if let documentsDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
-            let fileURL = documentsDirectory.appendingPathComponent(assetName)
-            if let data = try? Data(contentsOf: fileURL) {
-                imageData = data
-            } else {
-                // If still not found, set to nil (will show placeholder)
-                imageData = nil
-            }
-        } else {
-            imageData = nil
-        }
     }
     
     /// Track drag location to highlight slots
