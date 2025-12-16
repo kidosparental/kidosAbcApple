@@ -9,44 +9,21 @@ import SwiftUI
 import AVFoundation
 
 struct KidosImage: View {
-    @Binding var data: Data?
-    var showSpeaker: Bool = false
-    var onSpeakerTap: (() -> Void)?
-    
-    // For exercise-based loading
-    var exercise: QuizExercise?
-    @State private var internalData: Data?
-    
+    var exercise: QuizExercise
+    @State private var imageData: Data?
     @State private var speechSynthesizer = AVSpeechSynthesizer()
     
-    init(data: Binding<Data?>, showSpeaker: Bool = false, onSpeakerTap: (() -> Void)? = nil) {
-        self._data = data
-        self.showSpeaker = showSpeaker
-        self.onSpeakerTap = onSpeakerTap
-        self.exercise = nil
-        self._internalData = State(initialValue: nil)
-    }
-    
     init(exercise: QuizExercise) {
-        self._data = .constant(nil)
         self.exercise = exercise
-        self.showSpeaker = true
-        self.onSpeakerTap = nil
-        self._internalData = State(initialValue: nil)
-    }
-    
-    // Use internal data when exercise is provided, otherwise use binding
-    private var displayData: Data? {
-        exercise != nil ? internalData : data
     }
     
     private var assetName: String? {
-        exercise?.questionAssetImg
+        exercise.questionAssetImg
     }
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            if let data = displayData {
+            if let data = imageData {
 #if canImport(UIKit)
                 Image(uiImage: UIImage(data: data)!)
                     .resizable()
@@ -64,15 +41,9 @@ struct KidosImage: View {
                     .scaledToFit()
             }
             
-            if showSpeaker {
-                if let action = onSpeakerTap {
-                    SpeakerButton(action: action)
-                        .padding(12)
-                } else if exercise != nil {
-                    SpeakerButton(action: speakWord)
-                        .padding(12)
-                }
-            }
+            // Speaker button - always shown for exercises
+            SpeakerButton(action: speakWord)
+                .padding(12)
         }
         .onAppear {
             if let assetName = assetName {
@@ -88,12 +59,12 @@ struct KidosImage: View {
         
 #if canImport(UIKit)
         if let image = UIImage(named: assetName) {
-            internalData = image.pngData()
+            imageData = image.pngData()
             imageLoaded = true
         }
 #elseif canImport(AppKit)
         if let image = NSImage(named: assetName) {
-            internalData = image.tiffRepresentation
+            imageData = image.tiffRepresentation
             imageLoaded = true
         }
 #endif
@@ -103,20 +74,18 @@ struct KidosImage: View {
             if let documentsDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
                 let fileURL = documentsDirectory.appendingPathComponent(assetName)
                 if let imageData = try? Data(contentsOf: fileURL) {
-                    internalData = imageData
+                    self.imageData = imageData
                 } else {
-                    internalData = nil
+                    self.imageData = nil
                 }
             } else {
-                internalData = nil
+                self.imageData = nil
             }
         }
     }
     
     // MARK: - Text to Speech
     private func speakWord() {
-        guard let exercise = exercise else { return }
-        
         // Stop any ongoing speech
         if speechSynthesizer.isSpeaking {
             speechSynthesizer.stopSpeaking(at: .immediate)
@@ -201,5 +170,3 @@ struct SpeakerButton: View {
         )
     }
 }
-
-
