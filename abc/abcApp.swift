@@ -10,6 +10,7 @@ import SwiftData
 
 @main
 struct abcApp: App {
+    @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
@@ -28,7 +29,11 @@ struct abcApp: App {
     
     var body: some Scene {
         WindowGroup {
-            MainView()
+            if hasCompletedOnboarding {
+                MainView()
+            } else {
+                OnboardingView()
+            }
         }
         .modelContainer(sharedModelContainer)
     }

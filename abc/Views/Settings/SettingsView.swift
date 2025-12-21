@@ -19,6 +19,8 @@ struct SettingsView: View {
     @State private var showLanguageSelection = false
     @State private var selectedLanguageCode: String?
     @State private var selectedExerciseType: ExerciseType = .keyboard
+    @State private var showOnboarding = false
+    @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     
     // Common language codes for speech synthesis
     let supportedLanguages: [(code: String, name: String)] = [
@@ -95,6 +97,17 @@ struct SettingsView: View {
                     TutorSettings()
                 } label: {
                     Text("Tutor Settings")
+                }
+                
+                Button {
+                    showOnboarding = true
+                } label: {
+                    HStack {
+                        Text("Run Onboarding Again")
+                        Spacer()
+                        Image(systemName: "arrow.clockwise")
+                            .foregroundStyle(.blue)
+                    }
                 }
 
             } header: {
@@ -197,6 +210,9 @@ struct SettingsView: View {
                     }
                 )
             }
+        }
+        .fullScreenCover(isPresented: $showOnboarding) {
+            OnboardingView()
         }
     }
     
