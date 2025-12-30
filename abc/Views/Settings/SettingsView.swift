@@ -248,14 +248,22 @@ struct SettingsView: View {
     
     private func generateSampleContent() {
 
+        // Get the language code, defaulting to English if none selected
+        let languageCode = selectedLanguageCode ?? "en-US"
+        
+        // Get the curriculum for the selected language
+        guard let curriculum = typingCurricula[languageCode] else {
+            generationMessage = "No curriculum available for selected language."
+            return
+        }
         
         var addedModules = 0
         var addedExercises = 0
         
-        for curriculum in typingCurriculum {
+        for level in curriculum {
             // Check if module already exists
             let existingModule = quizModules.first { 
-                $0.title == curriculum.title 
+                $0.title == level.title 
             }
             
             let module: QuizModule
@@ -263,23 +271,23 @@ struct SettingsView: View {
                 module = existing
             } else {
                 // Create new module
-                module = QuizModule(title: curriculum.title, order: curriculum.level - 1)
+                module = QuizModule(title: level.title, order: level.id - 1)
                 modelContext.insert(module)
                 addedModules += 1
             }
             
             // Add exercises to module
-            for word in curriculum.words {
+            for wordItem in level.words {
                 // Check if exercise already exists in this module
                 let exerciseExists = module.exercises.contains { 
-                    $0.answer == word 
+                    $0.answer == wordItem.display 
                 }
                 
                 if !exerciseExists {
                     let newExercise = QuizExercise(
-                        questionAssetImg: word,  // Use word as image asset name
+                        questionAssetImg: wordItem.asset,  // Use asset for image filename
                         hint: "D O G",
-                        answer: word,
+                        answer: wordItem.display,  // Use display for the answer text
                         languageCode: selectedLanguageCode,
                         exerciseType: selectedExerciseType,
                         module: module

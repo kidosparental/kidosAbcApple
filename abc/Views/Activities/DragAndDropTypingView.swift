@@ -373,32 +373,7 @@ struct DragAndDropTypingView: View {
         }
     }
     
-    // MARK: - Text to Speech
-    private func speakWord() {
-        // Stop any ongoing speech
-        if speechSynthesizer.isSpeaking {
-            speechSynthesizer.stopSpeaking(at: .immediate)
-        }
-        
-        // Create utterance with the answer
-        guard let answer = exercise.answer else { return }
-        
-        let utterance = AVSpeechUtterance(string: answer)
-        
-        // Use the exercise's languageCode if available, otherwise default to en-US
-        let language = exercise.languageCode ?? "en-US"
-        utterance.voice = AVSpeechSynthesisVoice(language: language)
-        utterance.rate = 0.4 // Slower speed for children
-        utterance.pitchMultiplier = 1.1 // Slightly higher pitch
-        utterance.volume = 1.0
-        
-        // Speak
-        speechSynthesizer.speak(utterance)
-        
-        // Haptic feedback
-        let generator = UIImpactFeedbackGenerator(style: .light)
-        generator.impactOccurred()
-    }
+
 }
 
 // MARK: - Component Views

@@ -85,7 +85,7 @@ struct ExampleExerciseView: View {
     /// Speak the word using AVSpeechSynthesizer
     func speakWord(_ word: String, languageCode: String) {
         let utterance = AVSpeechUtterance(string: word)
-        utterance.voice = AVSpeechSynthesisVoice(language: languageCode)
+        utterance.voice = AVSpeechSynthesisVoice(language: "lv-LV")
         utterance.rate = 0.4  // Slower for learning
         
         let synthesizer = AVSpeechSynthesizer()

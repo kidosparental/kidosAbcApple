@@ -9,6 +9,7 @@ import SwiftUI
 import SwiftData
 import FamilyControls
 import kidosAbcFmwrk
+import AVFoundation
 
 struct OnboardingView: View {
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
@@ -71,9 +72,9 @@ struct OnboardingView: View {
                     case 1:
                         languageSelectionStep
                     case 2:
-                        difficultyAndSpeakerStep
-                    case 3:
                         contentGenerationStep
+                    case 3:
+                        difficultyAndSpeakerStep
                     case 4:
                         screenTimeSetupStep
                     default:
@@ -109,6 +110,10 @@ struct OnboardingView: View {
                     isChildOrIndividualSheet = false
                 }
             }
+        }
+        .onAppear {
+            // Initialize temp speaker language to match selected guessing language
+            tempSpeakerLanguage = selectedLanguageForGuessing
         }
     }
     
@@ -192,9 +197,6 @@ struct OnboardingView: View {
             
             // Next Button
             Button {
-                // Default speaker language to selected guessing language
-                tempSpeakerLanguage = selectedLanguageForGuessing
-                
                 withAnimation(.spring()) {
                     currentStep = 2
                 }
@@ -217,7 +219,7 @@ struct OnboardingView: View {
     private var difficultyAndSpeakerStep: some View {
         VStack(spacing: 0) {
             // Compact header - no large icon
-            Text("Learning Options")
+            Text("Learning Difficulty")
                 .font(.title2)
                 .fontWeight(.bold)
                 .foregroundColor(.white)
@@ -358,7 +360,7 @@ struct OnboardingView: View {
             HStack(spacing: 12) {
                 Button {
                     withAnimation(.spring()) {
-                        currentStep = 1
+                        currentStep = 2
                     }
                 } label: {
                     HStack {
@@ -374,12 +376,12 @@ struct OnboardingView: View {
                 }
                 
                 Button {
-                    // Save speaker settings and move to step 3
+                    // Save speaker settings and move to step 4
                     showSpeakerButton = tempSpeakerEnabled
                     speakerLanguageCode = tempSpeakerLanguage
                     
                     withAnimation(.spring()) {
-                        currentStep = 3
+                        currentStep = 4
                     }
                 } label: {
                     Text("Continue")
@@ -516,72 +518,49 @@ struct OnboardingView: View {
                                 .padding(.horizontal)
                             
                             VStack(spacing: 8) {
-                                ForEach(typingCurriculum, id: \.level) { curriculum in
-                                    VStack(alignment: .leading, spacing: 8) {
-                                        HStack {
-                                            Text("Level \(curriculum.level)")
-                                                .font(.caption)
-                                                .fontWeight(.semibold)
-                                                .foregroundColor(.blue)
-                                                .padding(.horizontal, 8)
-                                                .padding(.vertical, 4)
-                                                .background(
-                                                    Capsule()
-                                                        .fill(Color.blue.opacity(0.2))
-                                                )
+                                // Get the curriculum for the selected language
+                                if let curriculum = typingCurricula[selectedLanguageForGuessing] {
+                                    ForEach(curriculum, id: \.id) { level in
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            HStack {
+                                                Text("Level \(level.id)")
+                                                    .font(.caption)
+                                                    .fontWeight(.semibold)
+                                                    .foregroundColor(.blue)
+                                                    .padding(.horizontal, 8)
+                                                    .padding(.vertical, 4)
+                                                    .background(
+                                                        Capsule()
+                                                            .fill(Color.blue.opacity(0.2))
+                                                    )
+                                                
+                                                Text(level.title)
+                                                    .font(.subheadline)
+                                                    .fontWeight(.semibold)
+                                                    .foregroundColor(.white)
+                                                
+                                                Spacer()
+                                                
+                                                Text("\(level.words.count) words")
+                                                    .font(.caption)
+                                                    .foregroundColor(.gray)
+                                            }
                                             
-                                            Text(curriculum.title)
-                                                .font(.subheadline)
-                                                .fontWeight(.semibold)
-                                                .foregroundColor(.white)
-                                            
-                                            Spacer()
-                                            
-                                            Text("\(curriculum.words.count) words")
+                                            Text(level.words.map { $0.display }.joined(separator: ", "))
                                                 .font(.caption)
                                                 .foregroundColor(.gray)
+                                                .lineLimit(2)
                                         }
-                                        
-                                        Text(curriculum.words.joined(separator: ", "))
-                                            .font(.caption)
-                                            .foregroundColor(.gray)
-                                            .lineLimit(2)
+                                        .padding()
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 12)
+                                                .fill(Color(red: 0.18, green: 0.18, blue: 0.20))
+                                        )
                                     }
-                                    .padding()
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 12)
-                                            .fill(Color(red: 0.18, green: 0.18, blue: 0.20))
-                                    )
                                 }
                             }
                             .padding(.horizontal)
                         }
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                        
-                        // Generate button for default curriculum
-                        Button {
-                            generateCurriculumContent()
-                        } label: {
-                            HStack {
-                                if isGeneratingContent {
-                                    ProgressView()
-                                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                                        .scaleEffect(0.8)
-                                    Text("Generating...")
-                                } else {
-                                    Image(systemName: "wand.and.stars")
-                                    Text("Generate Content")
-                                }
-                            }
-                            .font(.headline)
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 55)
-                            .background(isGeneratingContent ? Color.gray : Color.green)
-                            .cornerRadius(15)
-                        }
-                        .disabled(isGeneratingContent)
-                        .padding(.horizontal)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                     } else {
                         // Message for custom curriculum
@@ -638,7 +617,7 @@ struct OnboardingView: View {
             HStack(spacing: 12) {
                 Button {
                     withAnimation(.spring()) {
-                        currentStep = 2
+                        currentStep = 1
                     }
                 } label: {
                     HStack {
@@ -654,18 +633,40 @@ struct OnboardingView: View {
                 }
                 
                 Button {
-                    withAnimation(.spring()) {
-                        currentStep = 4
+                    if useDefaultCurriculum {
+                        // Generate content first, then proceed
+                        generateCurriculumContent()
+                        // The transition to step 3 will happen after content is generated
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                            withAnimation(.spring()) {
+                                currentStep = 3
+                            }
+                        }
+                    } else {
+                        // No content generation needed, proceed immediately
+                        withAnimation(.spring()) {
+                            currentStep = 3
+                        }
                     }
                 } label: {
-                    Text(getContinueButtonText())
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 55)
-                        .background(getContinueButtonColor())
-                        .cornerRadius(30)
+                    HStack {
+                        if isGeneratingContent {
+                            ProgressView()
+                                .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                                .scaleEffect(0.8)
+                            Text("Generating...")
+                        } else {
+                            Text(getContinueButtonText())
+                        }
+                    }
+                    .font(.headline)
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 55)
+                    .background(getContinueButtonColor())
+                    .cornerRadius(30)
                 }
+                .disabled(isGeneratingContent)
             }
             .padding(.horizontal)
             .padding(.bottom, 20)
@@ -673,19 +674,11 @@ struct OnboardingView: View {
     }
     
     private func getContinueButtonText() -> String {
-        if useDefaultCurriculum {
-            return showCompletionMessage ? "Continue" : "Skip"
-        } else {
-            return "Continue"
-        }
+        return "Continue"
     }
-    
+
     private func getContinueButtonColor() -> Color {
-        if useDefaultCurriculum {
-            return showCompletionMessage ? Color.blue : Color.gray.opacity(0.5)
-        } else {
-            return Color.blue
-        }
+        return isGeneratingContent ? Color.gray : Color.blue
     }
     
     // MARK: - Step 4: Screen Time Setup
@@ -863,14 +856,14 @@ struct OnboardingView: View {
                                 .scaleEffect(0.8)
                             Text("Setting up...")
                         } else {
-                            Text("Get Started")
+                            Text(ac.authorizationStatus == .approved ? "Finish" : "Skip")
                         }
                     }
                     .font(.headline)
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .frame(height: 55)
-                    .background(isGeneratingContent ? Color.gray : Color.green)
+                    .background(isGeneratingContent ? Color.gray : Color.blue)
                     .cornerRadius(30)
                 }
                 .disabled(isGeneratingContent)
@@ -905,10 +898,15 @@ struct OnboardingView: View {
             var addedModules = 0
             var addedExercises = 0
             
-            for curriculum in typingCurriculum {
+            // Get the curriculum for the selected language
+            guard let curriculum = typingCurricula[selectedLanguageForGuessing] else {
+                return
+            }
+            
+            for level in curriculum {
                 // Check if module already exists
                 let existingModule = quizModules.first {
-                    $0.title == curriculum.title
+                    $0.title == level.title
                 }
                 
                 let module: QuizModule
@@ -916,23 +914,23 @@ struct OnboardingView: View {
                     module = existing
                 } else {
                     // Create new module
-                    module = QuizModule(title: curriculum.title, order: curriculum.level - 1)
+                    module = QuizModule(title: level.title, order: level.id - 1)
                     modelContext.insert(module)
                     addedModules += 1
                 }
                 
                 // Add exercises to module
-                for word in curriculum.words {
+                for wordItem in level.words {
                     // Check if exercise already exists in this module with the same type
                     let exerciseExists = module.exercises.contains {
-                        $0.answer == word && $0.exerciseType == selectedExerciseType
+                        $0.answer == wordItem.display && $0.exerciseType == selectedExerciseType
                     }
                     
                     if !exerciseExists {
                         let newExercise = QuizExercise(
-                            questionAssetImg: word,
-                            hint: word.uppercased().map { String($0) }.joined(separator: " "),
-                            answer: word,
+                            questionAssetImg: wordItem.asset,
+                            hint: wordItem.display.uppercased().map { String($0) }.joined(separator: " "),
+                            answer: wordItem.display,
                             languageCode: selectedLanguageForGuessing,
                             exerciseType: selectedExerciseType,
                             module: module
