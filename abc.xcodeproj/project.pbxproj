@@ -17,7 +17,6 @@
 		910F035E2ED63BC4009148B8 /* ManagedSettingsUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 910F035D2ED63BC4009148B8 /* ManagedSettingsUI.framework */; };
 		910F03662ED63BC4009148B8 /* shieldConfiguration.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 910F035B2ED63BC4009148B8 /* shieldConfiguration.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		910F036B2ED64C11009148B8 /* kidosAbcFmwrk.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 910F031E2ED63932009148B8 /* kidosAbcFmwrk.framework */; };
-		9146C5FB2EF1EA970018353D /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9146C5FA2EF1EA970018353D /* OnboardingView.swift */; };
 		9146C5FD2EF1EAFD0018353D /* ONBOARDING_README.md in Resources */ = {isa = PBXBuildFile; fileRef = 9146C5FC2EF1EAFD0018353D /* ONBOARDING_README.md */; };
 		9146C5FF2EF1EB160018353D /* UserPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9146C5FE2EF1EB160018353D /* UserPreferences.swift */; };
 		9146C6012EF1EB380018353D /* OnboardingUsageExamples.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9146C6002EF1EB380018353D /* OnboardingUsageExamples.swift */; };
@@ -102,7 +101,6 @@
 		910F03492ED63B9B009148B8 /* ManagedSettings.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ManagedSettings.framework; path = System/Library/Frameworks/ManagedSettings.framework; sourceTree = SDKROOT; };
 		910F035B2ED63BC4009148B8 /* shieldConfiguration.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = shieldConfiguration.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		910F035D2ED63BC4009148B8 /* ManagedSettingsUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ManagedSettingsUI.framework; path = Library/Frameworks/ManagedSettingsUI.framework; sourceTree = DEVELOPER_DIR; };
-		9146C5FA2EF1EA970018353D /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		9146C5FC2EF1EAFD0018353D /* ONBOARDING_README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = ONBOARDING_README.md; sourceTree = "<group>"; };
 		9146C5FE2EF1EB160018353D /* UserPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserPreferences.swift; sourceTree = "<group>"; };
 		9146C6002EF1EB380018353D /* OnboardingUsageExamples.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingUsageExamples.swift; sourceTree = "<group>"; };
@@ -239,7 +237,6 @@
 				910F035F2ED63BC4009148B8 /* shieldConfiguration */,
 				910F03342ED63B3D009148B8 /* Frameworks */,
 				910F02D12ED632B0009148B8 /* Products */,
-				9146C5FA2EF1EA970018353D /* OnboardingView.swift */,
 				9146C5FC2EF1EAFD0018353D /* ONBOARDING_README.md */,
 				9146C5FE2EF1EB160018353D /* UserPreferences.swift */,
 				9146C6002EF1EB380018353D /* OnboardingUsageExamples.swift */,
@@ -505,7 +502,6 @@
 			files = (
 				9146C6012EF1EB380018353D /* OnboardingUsageExamples.swift in Sources */,
 				9146C5FF2EF1EB160018353D /* UserPreferences.swift in Sources */,
-				9146C5FB2EF1EA970018353D /* OnboardingView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
