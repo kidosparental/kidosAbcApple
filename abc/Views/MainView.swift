@@ -192,7 +192,7 @@ extension MainView {
             if let exercise = currentExercise {
                 // Show the appropriate activity based on exercise type
                 Group {
-                    switch exercise.exerciseType {
+                    switch exercise.questionFormat.exerciseTypeRaw {
                     case .keyboard:
                         KeyboardTypingView(exercise: exercise) { score in
                             handleActivityCompletion(score: score)

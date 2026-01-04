@@ -284,12 +284,17 @@ struct SettingsView: View {
                 }
                 
                 if !exerciseExists {
+                    let questionFormat: QuestionFormat = QuestionFormat(
+                        showPicture: true,
+                        showSpeaker: true,
+                        exerciseTypeRaw: selectedExerciseType)
+                    
                     let newExercise = QuizExercise(
                         questionAssetImg: wordItem.asset,  // Use asset for image filename
                         hint: "D O G",
                         answer: wordItem.display,  // Use display for the answer text
                         languageCode: selectedLanguageCode,
-                        exerciseType: selectedExerciseType,
+                        questionFomat: questionFormat,
                         module: module
                     )
                     modelContext.insert(newExercise)

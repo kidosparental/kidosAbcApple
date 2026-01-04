@@ -83,7 +83,7 @@ struct QuizModuleDetailView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                Label(exercise.exerciseType.rawValue, systemImage: exercise.exerciseType.icon)
+                                Label(exercise.questionFormat.exerciseTypeRaw.rawValue, systemImage: exercise.questionFormat.exerciseTypeRaw.icon)
                                     .font(.caption)
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 4)
@@ -368,11 +368,13 @@ struct AddExerciseView: View {
             imagePath = saveImageToDocuments(selectedLibraryImage, prefix: "library")
         }
         
+        let questionFormat = QuestionFormat(showPicture: true, showSpeaker: true, exerciseTypeRaw: exerciseType)
+        
         let exercise = QuizExercise(
             questionAssetImg: imagePath,
             hint: nil, //TODO: must be able to add hint
             answer: answer.isEmpty ? nil : answer,
-            exerciseType: exerciseType,
+            questionFomat: questionFormat,
             module: module
         )
         
@@ -426,7 +428,7 @@ struct EditExerciseView: View {
     init(exercise: QuizExercise) {
         self.exercise = exercise
         _answer = State(initialValue: exercise.answer ?? "")
-        _exerciseType = State(initialValue: exercise.exerciseType)
+        _exerciseType = State(initialValue: exercise.questionFormat.exerciseTypeRaw)
         _assetName = State(initialValue: exercise.questionAssetImg ?? "")
     }
     
@@ -588,7 +590,7 @@ struct EditExerciseView: View {
         exercise.answer = answer.isEmpty ? nil : answer
         
         // Update exercise type
-        exercise.exerciseType = exerciseType
+        exercise.questionFormat.exerciseTypeRaw = exerciseType
         
         // Update image if changed
         if hasChangedImage {

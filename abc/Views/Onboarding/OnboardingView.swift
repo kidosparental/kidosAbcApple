@@ -923,16 +923,17 @@ struct OnboardingView: View {
                 for wordItem in level.words {
                     // Check if exercise already exists in this module with the same type
                     let exerciseExists = module.exercises.contains {
-                        $0.answer == wordItem.display && $0.exerciseType == selectedExerciseType
+                        $0.answer == wordItem.display
                     }
                     
                     if !exerciseExists {
+                        let questionFormat = QuestionFormat(showPicture: true, showSpeaker: true, exerciseTypeRaw: selectedExerciseType)
                         let newExercise = QuizExercise(
                             questionAssetImg: wordItem.asset,
                             hint: wordItem.display.uppercased().map { String($0) }.joined(separator: " "),
                             answer: wordItem.display,
                             languageCode: selectedLanguageForGuessing,
-                            exerciseType: selectedExerciseType,
+                            questionFomat: questionFormat,
                             module: module
                         )
                         modelContext.insert(newExercise)
@@ -1021,50 +1022,6 @@ enum Difficulty: String, CaseIterable {
     }
 }
 
-// MARK: - Difficulty Card View
-
-struct DifficultyCard: View {
-    let difficulty: Difficulty
-    let isSelected: Bool
-    let action: () -> Void
-    
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 16) {
-                Image(systemName: difficulty.icon)
-                    .font(.title2)
-                    .foregroundStyle(difficulty.color)
-                    .frame(width: 40)
-                
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(difficulty.rawValue)
-                        .font(.headline)
-                        .foregroundColor(.white)
-                    Text(difficulty.description)
-                        .font(.caption)
-                        .foregroundColor(.gray)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                
-                Spacer()
-                
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isSelected ? .blue : .gray)
-                    .font(.title3)
-            }
-            .padding()
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(red: 0.18, green: 0.18, blue: 0.20))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(isSelected ? Color.blue : Color.clear, lineWidth: 2)
-                    )
-            )
-        }
-        .buttonStyle(.plain)
-    }
-}
 
 // MARK: - Preview
 

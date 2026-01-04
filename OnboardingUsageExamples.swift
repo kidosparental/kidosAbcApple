@@ -48,7 +48,7 @@ extension QuizExercise {
             hint: hintString,
             answer: word,
             languageCode: UserPreferences.guessingLanguage,  // Use onboarding language
-            exerciseType: .keyboard,
+            questionFomat: QuestionFormat(showPicture: true, showSpeaker: true, exerciseTypeRaw: ExerciseType.keyboard),
             module: module
         )
     }
