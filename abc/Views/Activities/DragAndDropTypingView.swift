@@ -135,7 +135,7 @@ struct DragAndDropTypingView: View {
             HStack {
                 Spacer()
                 
-                KidosImage(exercise: exercise)
+                KidosImage(exercise: exercise, questionFormat: exercise.questionFormat)
                     .aspectRatio(contentMode: .fit)
                     .frame(maxWidth: size.width * 0.85, maxHeight: size.height * 0.35)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
@@ -166,7 +166,7 @@ struct DragAndDropTypingView: View {
             VStack(spacing: 12) {
                 Spacer()
                 
-                KidosImage(exercise: exercise)
+                KidosImage(exercise: exercise, questionFormat: exercise.questionFormat)
                     .aspectRatio(contentMode: .fit)
                     .frame(maxWidth: size.width * 0.5, maxHeight: size.height * 0.85)
                     .clipShape(RoundedRectangle(cornerRadius: 20))

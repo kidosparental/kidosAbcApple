@@ -14,14 +14,10 @@ import AVFoundation
 struct OnboardingView: View {
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage("selectedLanguageForGuessing") private var selectedLanguageForGuessing: String = "en-US"
-    @AppStorage("showSpeakerButton") private var showSpeakerButton = true
-    @AppStorage("speakerLanguageCode") private var speakerLanguageCode: String = "en-US"
     @AppStorage("userDifficulty") private var userDifficulty: String = "medium"
     
     @State private var currentStep = 1
-    @State private var tempSpeakerEnabled = true
-    @State private var tempSpeakerLanguage: String = "en-US"
-    @State private var selectedExerciseType: ExerciseType = .keyboard
+    @State private var questionFormat: QuestionFormat = QuestionFormat(showPicture: true, showSpeaker: false, exerciseTypeRaw: .keyboard)
     
     // Content generation
     @State private var useDefaultCurriculum = true
@@ -41,7 +37,7 @@ struct OnboardingView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \QuizModule.order) private var quizModules: [QuizModule]
     @Query private var exercises: [QuizExercise]
-    
+
 
     
     var body: some View {
@@ -110,10 +106,6 @@ struct OnboardingView: View {
                     isChildOrIndividualSheet = false
                 }
             }
-        }
-        .onAppear {
-            // Initialize temp speaker language to match selected guessing language
-            tempSpeakerLanguage = selectedLanguageForGuessing
         }
     }
     
@@ -229,7 +221,7 @@ struct OnboardingView: View {
             Form {
                 // 1. Visual Hints Section
                 Section {
-                    Toggle(isOn: .constant(true)) {
+                    Toggle(isOn: $questionFormat.showPicture) {
                         HStack(spacing: 12) {
                             Image(systemName: "photo.fill")
                                 .foregroundStyle(.blue)
@@ -245,15 +237,13 @@ struct OnboardingView: View {
                         }
                     }
                     .tint(.blue)
-                    .disabled(true) // Always on for now
-                    .opacity(0.6)
                 } header: {
                     Text("Visual Hints")
                 }
                 
                 // 2. Audio Assistance Section
                 Section {
-                    Toggle(isOn: $tempSpeakerEnabled) {
+                    Toggle(isOn: $questionFormat.showSpeaker) {
                         HStack(spacing: 12) {
                             Image(systemName: "speaker.wave.2.fill")
                                 .foregroundStyle(.green)
@@ -269,22 +259,8 @@ struct OnboardingView: View {
                         }
                     }
                     .tint(.blue)
-                    
-                    if tempSpeakerEnabled {
-                        Picker("Speaker Language", selection: $tempSpeakerLanguage) {
-                            ForEach(supportedLanguages, id: \.code) { language in
-                                Text(language.name).tag(language.code)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
                 } header: {
                     Text("Audio Assistance")
-                } footer: {
-                    if tempSpeakerEnabled {
-                        Text("The speaker will pronounce words in the selected language")
-                    }
                 }
                 
                 // 3. Exercise Type Section
@@ -292,7 +268,7 @@ struct OnboardingView: View {
                     // Keyboard option
                     Button {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                            selectedExerciseType = .keyboard
+                            questionFormat.exerciseTypeRaw = .keyboard
                         }
                     } label: {
                         HStack(spacing: 12) {
@@ -313,8 +289,8 @@ struct OnboardingView: View {
                             
                             Spacer()
                             
-                            Image(systemName: selectedExerciseType == .keyboard ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(selectedExerciseType == .keyboard ? .blue : .gray)
+                            Image(systemName: questionFormat.exerciseTypeRaw == .keyboard ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(questionFormat.exerciseTypeRaw == .keyboard ? .blue : .gray)
                                 .font(.title3)
                         }
                     }
@@ -322,7 +298,7 @@ struct OnboardingView: View {
                     // Drag and Drop option
                     Button {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                            selectedExerciseType = .dragAndDrop
+                            questionFormat.exerciseTypeRaw = .dragAndDrop
                         }
                     } label: {
                         HStack(spacing: 12) {
@@ -343,8 +319,8 @@ struct OnboardingView: View {
                             
                             Spacer()
                             
-                            Image(systemName: selectedExerciseType == .dragAndDrop ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(selectedExerciseType == .dragAndDrop ? .blue : .gray)
+                            Image(systemName: questionFormat.exerciseTypeRaw == .dragAndDrop ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(questionFormat.exerciseTypeRaw == .dragAndDrop ? .blue : .gray)
                                 .font(.title3)
                         }
                     }
@@ -376,22 +352,40 @@ struct OnboardingView: View {
                 }
                 
                 Button {
-                    // Save speaker settings and move to step 4
-                    showSpeakerButton = tempSpeakerEnabled
-                    speakerLanguageCode = tempSpeakerLanguage
-                    
-                    withAnimation(.spring()) {
-                        currentStep = 4
+                    // Now generate content with the configured questionFormat
+                    if useDefaultCurriculum {
+                        generateCurriculumContent()
+                        // Wait for content generation, then proceed
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                            withAnimation(.spring()) {
+                                currentStep = 4
+                            }
+                        }
+                    } else {
+                        // No content generation needed, proceed immediately
+                        withAnimation(.spring()) {
+                            currentStep = 4
+                        }
                     }
                 } label: {
-                    Text("Continue")
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 55)
-                        .background(Color.blue)
-                        .cornerRadius(30)
+                    HStack {
+                        if isGeneratingContent {
+                            ProgressView()
+                                .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                                .scaleEffect(0.8)
+                            Text("Generating...")
+                        } else {
+                            Text("Continue")
+                        }
+                    }
+                    .font(.headline)
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 55)
+                    .background(isGeneratingContent ? Color.gray : Color.blue)
+                    .cornerRadius(30)
                 }
+                .disabled(isGeneratingContent)
             }
             .padding(.horizontal)
             .padding(.bottom, 20)
@@ -585,28 +579,6 @@ struct OnboardingView: View {
                         .padding(.vertical, 40)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                     }
-                    
-                    // Status message
-                    if showCompletionMessage {
-                        HStack {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.green)
-                            Text(completionMessage)
-                                .font(.subheadline)
-                                .foregroundColor(.white)
-                        }
-                        .padding()
-                        .background(
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(Color.green.opacity(0.2))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .stroke(Color.green, lineWidth: 1)
-                                )
-                        )
-                        .padding(.horizontal)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
                 }
                 .padding(.vertical)
             }
@@ -633,40 +605,19 @@ struct OnboardingView: View {
                 }
                 
                 Button {
-                    if useDefaultCurriculum {
-                        // Generate content first, then proceed
-                        generateCurriculumContent()
-                        // The transition to step 3 will happen after content is generated
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                            withAnimation(.spring()) {
-                                currentStep = 3
-                            }
-                        }
-                    } else {
-                        // No content generation needed, proceed immediately
-                        withAnimation(.spring()) {
-                            currentStep = 3
-                        }
+                    // Don't generate content yet - just proceed to configure settings
+                    withAnimation(.spring()) {
+                        currentStep = 3
                     }
                 } label: {
-                    HStack {
-                        if isGeneratingContent {
-                            ProgressView()
-                                .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                                .scaleEffect(0.8)
-                            Text("Generating...")
-                        } else {
-                            Text(getContinueButtonText())
-                        }
-                    }
-                    .font(.headline)
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 55)
-                    .background(getContinueButtonColor())
-                    .cornerRadius(30)
+                    Text(getContinueButtonText())
+                        .font(.headline)
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 55)
+                        .background(Color.blue)
+                        .cornerRadius(30)
                 }
-                .disabled(isGeneratingContent)
             }
             .padding(.horizontal)
             .padding(.bottom, 20)
@@ -927,7 +878,7 @@ struct OnboardingView: View {
                     }
                     
                     if !exerciseExists {
-                        let questionFormat = QuestionFormat(showPicture: true, showSpeaker: true, exerciseTypeRaw: selectedExerciseType)
+
                         let newExercise = QuizExercise(
                             questionAssetImg: wordItem.asset,
                             hint: wordItem.display.uppercased().map { String($0) }.joined(separator: " "),

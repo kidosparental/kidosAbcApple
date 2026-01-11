@@ -108,7 +108,7 @@ struct KeyboardTypingView: View {
             VStack(spacing: 20) {
                 // Image with speaker button
                 VStack(spacing: 8) {
-                    KidosImage(exercise: exercise)
+                    KidosImage(exercise: exercise, questionFormat: exercise.questionFormat)
                         .frame(maxHeight: 200)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                         .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
@@ -131,7 +131,7 @@ struct KeyboardTypingView: View {
             VStack(spacing: 12) {
                 Spacer()
                 
-                KidosImage(exercise: exercise)
+                KidosImage(exercise: exercise, questionFormat: exercise.questionFormat)
                     .aspectRatio(contentMode: .fit)
                     .frame(maxWidth: size.width * 0.5, maxHeight: size.height * 0.85)
                     .clipShape(RoundedRectangle(cornerRadius: 20))

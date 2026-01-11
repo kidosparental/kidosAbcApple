@@ -10,11 +10,13 @@ import AVFoundation
 
 struct KidosImage: View {
     var exercise: QuizExercise
+    var questionFormat: QuestionFormat
     @State private var imageData: Data?
     @State private var speechSynthesizer = AVSpeechSynthesizer()
     
-    init(exercise: QuizExercise) {
+    init(exercise: QuizExercise, questionFormat: QuestionFormat) {
         self.exercise = exercise
+        self.questionFormat = questionFormat
     }
     
     private var assetName: String? {
@@ -40,10 +42,11 @@ struct KidosImage: View {
                     .resizable()
                     .scaledToFit()
             }
-            
-            // Speaker button - always shown for exercises
-            SpeakerButton(action: speakWord)
-                .padding(12)
+            if questionFormat.showSpeaker {
+                // Speaker button - always shown for exercises
+                SpeakerButton(action: speakWord)
+                    .padding(12)
+            }
         }
         .onAppear {
             if let assetName = assetName {

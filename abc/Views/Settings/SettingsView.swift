@@ -16,7 +16,6 @@ struct SettingsView: View {
     @State private var newModuleName = ""
     @State private var showGenerateAlert = false
     @State private var generationMessage = ""
-    @State private var showLanguageSelection = false
     @State private var selectedLanguageCode: String?
     @State private var selectedExerciseType: ExerciseType = .keyboard
     @State private var showOnboarding = false
@@ -50,41 +49,6 @@ struct SettingsView: View {
     
     var body: some View {
         List {
-            // MARK: - Content Generation
-            Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Typing Curriculum")
-                                .font(.headline)
-                            Text("\(quizModules.count) modules, \(exercises.count) exercises")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button {
-                            showLanguageSelection = true
-                        } label: {
-                            Label("Generate", systemImage: "wand.and.stars")
-                                .font(.subheadline)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Color.blue)
-                                .foregroundStyle(.white)
-                                .clipShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    
-                    Text("Generate complete typing curriculum with 20 modules and 200 exercises")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.vertical, 4)
-            } header: {
-                Text("Content")
-            }
             
             // MARK: - Main Settings
             Section {
@@ -197,19 +161,6 @@ struct SettingsView: View {
             Button("OK", role: .cancel) { }
         } message: {
             Text(generationMessage)
-        }
-        .sheet(isPresented: $showLanguageSelection) {
-            NavigationStack {
-                LanguageSelectionView(
-                    supportedLanguages: supportedLanguages,
-                    selectedLanguageCode: $selectedLanguageCode,
-                    selectedExerciseType: $selectedExerciseType,
-                    onGenerate: {
-                        showLanguageSelection = false
-                        generateSampleContent()
-                    }
-                )
-            }
         }
         .fullScreenCover(isPresented: $showOnboarding) {
             OnboardingView()

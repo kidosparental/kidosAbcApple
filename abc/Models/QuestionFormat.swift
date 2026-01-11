@@ -9,5 +9,4 @@ struct QuestionFormat: Codable {
     var showPicture: Bool
     var showSpeaker: Bool
     var exerciseTypeRaw: ExerciseType
-
 }

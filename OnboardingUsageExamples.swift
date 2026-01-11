@@ -261,7 +261,6 @@ struct HardModeUI: View {
 struct PreferencesSettingsView: View {
     @AppStorage("selectedLanguageForGuessing") private var language = "en-US"
     @AppStorage("showSpeakerButton") private var showSpeaker = true
-    @AppStorage("speakerLanguageCode") private var speakerLanguage = "en-US"
     @AppStorage("userDifficulty") private var difficulty = "medium"
     
     var body: some View {
@@ -286,15 +285,7 @@ struct PreferencesSettingsView: View {
             
             Section("Audio") {
                 Toggle("Show Speaker Button", isOn: $showSpeaker)
-                
-                if showSpeaker {
-                    Picker("Speaker Language", selection: $speakerLanguage) {
-                        Text("English (US)").tag("en-US")
-                        Text("Spanish").tag("es-ES")
-                        Text("French").tag("fr-FR")
-                        // Add more...
-                    }
-                }
+
             }
         }
         .navigationTitle("Preferences")
