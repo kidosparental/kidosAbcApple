@@ -16,6 +16,11 @@ struct MainView: View {
     @Environment(\.modelContext) private var modelContext
     @AppStorage("points") private var points: Int = 0
     @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
+    @AppStorage("gameDifficulty") private var gameDifficulty: String = PlayDifficulty.all.rawValue
+
+    private var selectedDifficulty: PlayDifficulty {
+        PlayDifficulty(rawValue: gameDifficulty) ?? .all
+    }
     
     @Query(sort: \QuizModule.order) private var modules: [QuizModule]
     @Query private var exercises: [QuizExercise]
@@ -78,6 +83,9 @@ struct MainView: View {
                     generateNewActivity()
                 }
             }
+            .onChange(of: gameDifficulty) { _, _ in
+                generateNewActivity()
+            }
             .sheet(isPresented: $showRewardSheet) {
                 RewardView()
             }
@@ -130,8 +138,9 @@ extension MainView {
                     
                     // Progress bar
                     if currentExercise != nil {
-                        let completed = currentModule.exercises.filter { isExerciseCompleted($0) }.count
-                        let total = currentModule.exercises.count
+                        let filtered = currentModule.exercises.filter { selectedDifficulty.includes($0.questionFormat.exerciseTypeRaw) }
+                        let completed = filtered.filter { isExerciseCompleted($0) }.count
+                        let total = filtered.count
                         let progress = total > 0 ? Double(completed) / Double(total) : 0
                         
                         HStack(spacing: 4) {
@@ -199,6 +208,14 @@ extension MainView {
                         }
                     case .dragAndDrop:
                         DragAndDropTypingView(exercise: exercise) { score in
+                            handleActivityCompletion(score: score)
+                        }
+                    case .audioToLetter:
+                        AudioToLetterView(exercise: exercise) { score in
+                            handleActivityCompletion(score: score)
+                        }
+                    case .wordToPicture:
+                        WordToPictureView(exercise: exercise) { score in
                             handleActivityCompletion(score: score)
                         }
                     }
@@ -386,8 +403,10 @@ extension MainView {
         
         let currentModule = modules[currentModuleIndex]
         
-        // Get incomplete exercises from current module
-        let incompleteExercises = currentModule.exercises.filter { !isExerciseCompleted($0) }
+        // Get incomplete exercises from current module, filtered by selected difficulty
+        let incompleteExercises = currentModule.exercises.filter {
+            !isExerciseCompleted($0) && selectedDifficulty.includes($0.questionFormat.exerciseTypeRaw)
+        }
         
         // Select a random incomplete exercise
         if let exercise = incompleteExercises.randomElement() {
@@ -403,9 +422,11 @@ extension MainView {
         }
     }
     
-    // Helper to check if a module has incomplete exercises
+    // Helper to check if a module has incomplete exercises matching the selected difficulty
     private func hasIncompleteExercises(in module: QuizModule) -> Bool {
-        return module.exercises.contains { !isExerciseCompleted($0) }
+        return module.exercises.contains {
+            !isExerciseCompleted($0) && selectedDifficulty.includes($0.questionFormat.exerciseTypeRaw)
+        }
     }
     
     // Helper to check if an exercise is completed

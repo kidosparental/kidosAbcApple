@@ -8,16 +8,58 @@
 import Foundation
 import SwiftData
 
+enum PlayDifficulty: String, CaseIterable, Identifiable {
+    case all
+    case easy
+    case medium
+    case hard
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: return "All"
+        case .easy: return "Easy"
+        case .medium: return "Medium"
+        case .hard: return "Hard"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .all: return "shuffle"
+        case .easy: return "hand.thumbsup.fill"
+        case .medium: return "star.fill"
+        case .hard: return "flame.fill"
+        }
+    }
+
+    func includes(_ type: ExerciseType) -> Bool {
+        switch self {
+        case .all: return true
+        case .easy: return type == .audioToLetter
+        case .medium: return type == .keyboard || type == .dragAndDrop
+        case .hard: return type == .wordToPicture
+        }
+    }
+}
+
 enum ExerciseType: String, Codable, CaseIterable {
     case keyboard = "Keyboard Typing"
     case dragAndDrop = "Drag & Drop"
-    
+    case audioToLetter = "Listen & Pick Letter"
+    case wordToPicture = "Word to Picture"
+
     var icon: String {
         switch self {
         case .keyboard:
             return "keyboard"
         case .dragAndDrop:
             return "hand.tap"
+        case .audioToLetter:
+            return "ear.fill"
+        case .wordToPicture:
+            return "photo.on.rectangle"
         }
     }
 }
@@ -33,7 +75,10 @@ final class QuizExercise {
     var languageCode: String?
 
     var answer: String?
-    
+
+    // Multiple choice options (used for audioToLetter and wordToPicture exercises)
+    var options: [String]?
+
     // Statistics tracking
     var correctAttempts: Int = 0
     var incorrectAttempts: Int = 0
@@ -53,12 +98,13 @@ final class QuizExercise {
         Int(successRate * 100)
     }
 
-    init(questionAssetImg: String?, hint: String?, answer: String?, languageCode: String? = nil, questionFomat: QuestionFormat, module: QuizModule?) {
+    init(questionAssetImg: String?, hint: String?, answer: String?, languageCode: String? = nil, options: [String]? = nil, questionFomat: QuestionFormat, module: QuizModule?) {
         self.questionFormat = questionFomat
         self.questionAssetImg = questionAssetImg
         self.hint = hint
         self.answer = answer
         self.languageCode = languageCode
+        self.options = options
         self.module = module
         self.correctAttempts = 0
         self.incorrectAttempts = 0

@@ -20,6 +20,7 @@ struct SettingsView: View {
     @State private var selectedExerciseType: ExerciseType = .keyboard
     @State private var showOnboarding = false
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
+    @AppStorage("gameDifficulty") private var gameDifficulty: String = PlayDifficulty.all.rawValue
     
     // Common language codes for speech synthesis
     let supportedLanguages: [(code: String, name: String)] = [
@@ -77,6 +78,22 @@ struct SettingsView: View {
             } header: {
                 Text("Configuration")
             }
+
+            Section {
+                Picker(selection: $gameDifficulty) {
+                    ForEach(PlayDifficulty.allCases) { difficulty in
+                        Label(difficulty.title, systemImage: difficulty.icon)
+                            .tag(difficulty.rawValue)
+                    }
+                } label: {
+                    Text("Game Difficulty")
+                }
+            } header: {
+                Text("Game Type")
+            } footer: {
+                Text("Only exercises matching the selected difficulty will be shown during play. Easy = listen & pick a letter. Medium = type the word. Hard = pick the matching picture.")
+            }
+
             Section {
                 ForEach(quizModules) { module in
                     NavigationLink {

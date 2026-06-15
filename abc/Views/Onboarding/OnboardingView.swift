@@ -11,6 +11,14 @@ import FamilyControls
 import kidosAbcFmwrk
 import AVFoundation
 
+enum CurriculumChoice: String {
+    case defaultTyping
+    case defaultMultipleChoice
+    case custom
+
+    var isDefault: Bool { self != .custom }
+}
+
 struct OnboardingView: View {
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage("selectedLanguageForGuessing") private var selectedLanguageForGuessing: String = "en-US"
@@ -20,7 +28,7 @@ struct OnboardingView: View {
     @State private var questionFormat: QuestionFormat = QuestionFormat(showPicture: true, showSpeaker: false, exerciseTypeRaw: .keyboard)
     
     // Content generation
-    @State private var useDefaultCurriculum = true
+    @State private var curriculumChoice: CurriculumChoice = .defaultTyping
     @State private var isGeneratingContent = false
     @State private var showCompletionMessage = false
     @State private var completionMessage = ""
@@ -353,7 +361,7 @@ struct OnboardingView: View {
                 
                 Button {
                     // Now generate content with the configured questionFormat
-                    if useDefaultCurriculum {
+                    if curriculumChoice.isDefault {
                         generateCurriculumContent()
                         // Wait for content generation, then proceed
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -420,91 +428,35 @@ struct OnboardingView: View {
                             .padding(.horizontal)
                         
                         VStack(spacing: 12) {
-                            // Default Curriculum option
-                            Button {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    useDefaultCurriculum = true
-                                }
-                            } label: {
-                                HStack(spacing: 16) {
-                                    Image(systemName: "sparkles")
-                                        .font(.title2)
-                                        .foregroundStyle(.green)
-                                        .frame(width: 30)
-                                    
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text("Use Default Curriculum")
-                                            .font(.body)
-                                            .fontWeight(.medium)
-                                            .foregroundColor(.white)
-                                        Text("Pre-made 20 modules with 200 exercises")
-                                            .font(.caption)
-                                            .foregroundColor(.gray)
-                                    }
-                                    
-                                    Spacer()
-                                    
-                                    Image(systemName: useDefaultCurriculum ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(useDefaultCurriculum ? .blue : .gray)
-                                        .font(.title3)
-                                }
-                                .padding()
-                                .background(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .fill(Color(red: 0.18, green: 0.18, blue: 0.20))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 12)
-                                                .stroke(useDefaultCurriculum ? Color.blue : Color.clear, lineWidth: 2)
-                                        )
-                                )
-                            }
-                            .buttonStyle(.plain)
-                            
-                            // Custom Curriculum option
-                            Button {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    useDefaultCurriculum = false
-                                }
-                            } label: {
-                                HStack(spacing: 16) {
-                                    Image(systemName: "pencil.and.list.clipboard")
-                                        .font(.title2)
-                                        .foregroundStyle(.orange)
-                                        .frame(width: 30)
-                                    
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text("Create Your Own")
-                                            .font(.body)
-                                            .fontWeight(.medium)
-                                            .foregroundColor(.white)
-                                        Text("Start with empty curriculum")
-                                            .font(.caption)
-                                            .foregroundColor(.gray)
-                                    }
-                                    
-                                    Spacer()
-                                    
-                                    Image(systemName: !useDefaultCurriculum ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(!useDefaultCurriculum ? .blue : .gray)
-                                        .font(.title3)
-                                }
-                                .padding()
-                                .background(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .fill(Color(red: 0.18, green: 0.18, blue: 0.20))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 12)
-                                                .stroke(!useDefaultCurriculum ? Color.blue : Color.clear, lineWidth: 2)
-                                        )
-                                )
-                            }
-                            .buttonStyle(.plain)
+                            curriculumChoiceButton(
+                                choice: .defaultTyping,
+                                icon: "sparkles",
+                                iconColor: .green,
+                                title: "Default Typing Curriculum",
+                                subtitle: "Pre-made 20 modules with 200 exercises"
+                            )
+
+                            curriculumChoiceButton(
+                                choice: .defaultMultipleChoice,
+                                icon: "checklist",
+                                iconColor: .purple,
+                                title: "Default Multiple Choice Curriculum",
+                                subtitle: "20 modules with easy / medium / hard exercises"
+                            )
+
+                            curriculumChoiceButton(
+                                choice: .custom,
+                                icon: "pencil.and.list.clipboard",
+                                iconColor: .orange,
+                                title: "Create Your Own",
+                                subtitle: "Start with empty curriculum"
+                            )
                         }
                         .padding(.horizontal)
                     }
                     
-                    // Show curriculum preview only if default is selected
-                    if useDefaultCurriculum {
+                    // Show curriculum preview only if a default curriculum is selected
+                    if curriculumChoice.isDefault {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Curriculum Modules")
                                 .font(.headline)
@@ -825,7 +777,49 @@ struct OnboardingView: View {
     }
     
     // MARK: - Helper Methods
-    
+
+    @ViewBuilder
+    private func curriculumChoiceButton(choice: CurriculumChoice, icon: String, iconColor: Color, title: String, subtitle: String) -> some View {
+        Button {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                curriculumChoice = choice
+            }
+        } label: {
+            HStack(spacing: 16) {
+                Image(systemName: icon)
+                    .font(.title2)
+                    .foregroundStyle(iconColor)
+                    .frame(width: 30)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.body)
+                        .fontWeight(.medium)
+                        .foregroundColor(.white)
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundColor(.gray)
+                }
+
+                Spacer()
+
+                Image(systemName: curriculumChoice == choice ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(curriculumChoice == choice ? .blue : .gray)
+                    .font(.title3)
+            }
+            .padding()
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color(red: 0.18, green: 0.18, blue: 0.20))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(curriculumChoice == choice ? Color.blue : Color.clear, lineWidth: 2)
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
     private func generateCurriculumContent() {
         isGeneratingContent = true
         showCompletionMessage = false
@@ -842,42 +836,50 @@ struct OnboardingView: View {
     
     private func completeOnboarding() {
         hasCompletedOnboarding = true
+        dismiss()
     }
     
     private func generateSampleContent() async {
         await MainActor.run {
             var addedModules = 0
             var addedExercises = 0
-            
-            // Get the curriculum for the selected language
+
             guard let curriculum = typingCurricula[selectedLanguageForGuessing] else {
                 return
             }
-            
+
+            // Precompute resources for multiple-choice generation
+            let allAssets = Array(Set(curriculum.flatMap { $0.words.map { $0.asset } }))
+            let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map { String($0) }
+
+            // Pick a sensible medium-difficulty exercise type for MC curriculum
+            let mediumType: ExerciseType
+            switch questionFormat.exerciseTypeRaw {
+            case .keyboard, .dragAndDrop:
+                mediumType = questionFormat.exerciseTypeRaw
+            default:
+                mediumType = .keyboard
+            }
+
             for level in curriculum {
-                // Check if module already exists
-                let existingModule = quizModules.first {
-                    $0.title == level.title
-                }
-                
+                let existingModule = quizModules.first { $0.title == level.title }
                 let module: QuizModule
                 if let existing = existingModule {
                     module = existing
                 } else {
-                    // Create new module
                     module = QuizModule(title: level.title, order: level.id - 1)
                     modelContext.insert(module)
                     addedModules += 1
                 }
-                
-                // Add exercises to module
-                for wordItem in level.words {
-                    // Check if exercise already exists in this module with the same type
-                    let exerciseExists = module.exercises.contains {
-                        $0.answer == wordItem.display
-                    }
-                    
-                    if !exerciseExists {
+
+                switch curriculumChoice {
+                case .defaultTyping:
+                    for wordItem in level.words {
+                        let exerciseExists = module.exercises.contains {
+                            $0.answer == wordItem.display
+                                && $0.questionFormat.exerciseTypeRaw == questionFormat.exerciseTypeRaw
+                        }
+                        if exerciseExists { continue }
 
                         let newExercise = QuizExercise(
                             questionAssetImg: wordItem.asset,
@@ -890,13 +892,73 @@ struct OnboardingView: View {
                         modelContext.insert(newExercise)
                         addedExercises += 1
                     }
+
+                case .defaultMultipleChoice:
+                    // Skip module if it already contains MC-specific exercises
+                    let alreadyHasMC = module.exercises.contains {
+                        $0.questionFormat.exerciseTypeRaw == .audioToLetter
+                            || $0.questionFormat.exerciseTypeRaw == .wordToPicture
+                    }
+                    if alreadyHasMC { continue }
+
+                    for wordItem in level.words {
+                        // Easy: random letter audio → letter MC
+                        let targetLetter = alphabet.randomElement() ?? "A"
+                        let easyDistractors = alphabet.filter { $0 != targetLetter }.shuffled().prefix(3)
+                        let easyOptions = (Array(easyDistractors) + [targetLetter]).shuffled()
+                        let easyExercise = QuizExercise(
+                            questionAssetImg: nil,
+                            hint: nil,
+                            answer: targetLetter,
+                            languageCode: selectedLanguageForGuessing,
+                            options: easyOptions,
+                            questionFomat: QuestionFormat(showPicture: false, showSpeaker: true, exerciseTypeRaw: .audioToLetter),
+                            module: module
+                        )
+                        modelContext.insert(easyExercise)
+                        addedExercises += 1
+
+                        // Medium: current keyboard/drag-and-drop typing
+                        let mediumExercise = QuizExercise(
+                            questionAssetImg: wordItem.asset,
+                            hint: wordItem.display.uppercased().map { String($0) }.joined(separator: " "),
+                            answer: wordItem.display,
+                            languageCode: selectedLanguageForGuessing,
+                            questionFomat: QuestionFormat(
+                                showPicture: questionFormat.showPicture,
+                                showSpeaker: questionFormat.showSpeaker,
+                                exerciseTypeRaw: mediumType
+                            ),
+                            module: module
+                        )
+                        modelContext.insert(mediumExercise)
+                        addedExercises += 1
+
+                        // Hard: word text → picture MC
+                        let hardDistractors = allAssets.filter { $0 != wordItem.asset }.shuffled().prefix(3)
+                        let hardOptions = (Array(hardDistractors) + [wordItem.asset]).shuffled()
+                        let hardExercise = QuizExercise(
+                            questionAssetImg: wordItem.asset,
+                            hint: nil,
+                            answer: wordItem.display,
+                            languageCode: selectedLanguageForGuessing,
+                            options: hardOptions,
+                            questionFomat: QuestionFormat(showPicture: false, showSpeaker: false, exerciseTypeRaw: .wordToPicture),
+                            module: module
+                        )
+                        modelContext.insert(hardExercise)
+                        addedExercises += 1
+                    }
+
+                case .custom:
+                    break
                 }
             }
-            
+
             // Save the context
             do {
                 try modelContext.save()
-                
+
                 var messages: [String] = []
                 if addedModules > 0 {
                     messages.append("\(addedModules) module(s)")
@@ -904,13 +966,13 @@ struct OnboardingView: View {
                 if addedExercises > 0 {
                     messages.append("\(addedExercises) exercise(s)")
                 }
-                
+
                 if !messages.isEmpty {
                     completionMessage = "Successfully added " + messages.joined(separator: " and ") + "!"
                 } else {
                     completionMessage = "Content already exists! \(quizModules.count) modules with \(exercises.count) exercises."
                 }
-                
+
                 print(completionMessage)
             } catch {
                 completionMessage = "Error saving content: \(error.localizedDescription)"
