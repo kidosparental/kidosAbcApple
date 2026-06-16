@@ -17,9 +17,20 @@ struct MainView: View {
     @AppStorage("points") private var points: Int = 0
     @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
     @AppStorage("gameDifficulty") private var gameDifficulty: String = PlayDifficulty.all.rawValue
+    @AppStorage("hardModeUsesDrag") private var hardModeUsesDrag: Bool = false
 
     private var selectedDifficulty: PlayDifficulty {
         PlayDifficulty(rawValue: gameDifficulty) ?? .all
+    }
+
+    private func matchesGameSettings(_ exercise: QuizExercise) -> Bool {
+        let type = exercise.questionFormat.exerciseTypeRaw
+        guard selectedDifficulty.includes(type) else { return false }
+        // In Hard mode, also respect the drag/type toggle
+        if selectedDifficulty == .hard {
+            return hardModeUsesDrag ? (type == .dragAndDrop) : (type == .keyboard)
+        }
+        return true
     }
     
     @Query(sort: \QuizModule.order) private var modules: [QuizModule]
@@ -86,6 +97,9 @@ struct MainView: View {
             .onChange(of: gameDifficulty) { _, _ in
                 generateNewActivity()
             }
+            .onChange(of: hardModeUsesDrag) { _, _ in
+                generateNewActivity()
+            }
             .sheet(isPresented: $showRewardSheet) {
                 RewardView()
             }
@@ -138,7 +152,7 @@ extension MainView {
                     
                     // Progress bar
                     if currentExercise != nil {
-                        let filtered = currentModule.exercises.filter { selectedDifficulty.includes($0.questionFormat.exerciseTypeRaw) }
+                        let filtered = currentModule.exercises.filter { matchesGameSettings($0) }
                         let completed = filtered.filter { isExerciseCompleted($0) }.count
                         let total = filtered.count
                         let progress = total > 0 ? Double(completed) / Double(total) : 0
@@ -403,9 +417,9 @@ extension MainView {
         
         let currentModule = modules[currentModuleIndex]
         
-        // Get incomplete exercises from current module, filtered by selected difficulty
+        // Get incomplete exercises from current module, filtered by current game settings
         let incompleteExercises = currentModule.exercises.filter {
-            !isExerciseCompleted($0) && selectedDifficulty.includes($0.questionFormat.exerciseTypeRaw)
+            !isExerciseCompleted($0) && matchesGameSettings($0)
         }
         
         // Select a random incomplete exercise
@@ -422,10 +436,10 @@ extension MainView {
         }
     }
     
-    // Helper to check if a module has incomplete exercises matching the selected difficulty
+    // Helper to check if a module has incomplete exercises matching current game settings
     private func hasIncompleteExercises(in module: QuizModule) -> Bool {
         return module.exercises.contains {
-            !isExerciseCompleted($0) && selectedDifficulty.includes($0.questionFormat.exerciseTypeRaw)
+            !isExerciseCompleted($0) && matchesGameSettings($0)
         }
     }
     

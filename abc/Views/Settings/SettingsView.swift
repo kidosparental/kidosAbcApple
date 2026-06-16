@@ -8,6 +8,25 @@
 import SwiftUI
 import SwiftData
 
+enum ModuleGroup: Hashable {
+    case difficulty(PlayDifficulty)
+    case mixed
+
+    var title: String {
+        switch self {
+        case .difficulty(let d): return d.title
+        case .mixed: return "Mixed Practice"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .difficulty(let d): return d.icon
+        case .mixed: return "rectangle.3.group.fill"
+        }
+    }
+}
+
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \QuizModule.order) private var quizModules: [QuizModule]
@@ -21,6 +40,23 @@ struct SettingsView: View {
     @State private var showOnboarding = false
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage("gameDifficulty") private var gameDifficulty: String = PlayDifficulty.all.rawValue
+    @AppStorage("hardModeUsesDrag") private var hardModeUsesDrag: Bool = false
+
+    private var modulesByGroup: [(ModuleGroup, [QuizModule])] {
+        let groups = Dictionary(grouping: quizModules) { module -> ModuleGroup in
+            module.isMixed ? .mixed : .difficulty(module.derivedDifficulty)
+        }
+        let order: [ModuleGroup] = [
+            .difficulty(.easy),
+            .difficulty(.medium),
+            .difficulty(.hard),
+            .mixed
+        ]
+        return order.compactMap { group in
+            guard let modules = groups[group], !modules.isEmpty else { return nil }
+            return (group, modules.sorted { $0.order < $1.order })
+        }
+    }
     
     // Common language codes for speech synthesis
     let supportedLanguages: [(code: String, name: String)] = [
@@ -88,75 +124,49 @@ struct SettingsView: View {
                 } label: {
                     Text("Game Difficulty")
                 }
+
+                Toggle(isOn: $hardModeUsesDrag) {
+                    HStack(spacing: 12) {
+                        Image(systemName: ExerciseType.dragAndDrop.icon)
+                            .foregroundStyle(.orange)
+                            .frame(width: 24)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Hard Mode: Drag & Drop")
+                            Text(hardModeUsesDrag ? "Drag letters into place" : "Type with the keyboard")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
             } header: {
                 Text("Game Type")
             } footer: {
-                Text("Only exercises matching the selected difficulty will be shown during play. Easy = listen & pick a letter. Medium = type the word. Hard = pick the matching picture.")
+                Text("Easy = listen & pick a letter. Medium = pick the matching picture. Hard = spell the word. Use the toggle to switch between dragging or typing in Hard mode.")
+            }
+
+            ForEach(modulesByGroup, id: \.0) { group, modules in
+                Section {
+                    ForEach(modules) { module in
+                        NavigationLink {
+                            QuizModuleDetailView(module: module)
+                        } label: {
+                            moduleRow(module)
+                        }
+                    }
+                    .onDelete { offsets in
+                        deleteModules(in: modules, at: offsets)
+                    }
+                } header: {
+                    Label(group.title, systemImage: group.icon)
+                }
             }
 
             Section {
-                ForEach(quizModules) { module in
-                    NavigationLink {
-                        QuizModuleDetailView(module: module)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(module.title)
-                                    .font(.body)
-                                Spacer()
-                                if module.totalAttempts > 0 {
-                                    Text("\(module.successPercentage)%")
-                                        .font(.caption)
-                                        .fontWeight(.bold)
-                                        .foregroundStyle(module.successRate >= 0.7 ? .green : module.successRate >= 0.5 ? .orange : .red)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(
-                                            (module.successRate >= 0.7 ? Color.green : module.successRate >= 0.5 ? Color.orange : Color.red).opacity(0.2)
-                                        )
-                                        .clipShape(Capsule())
-                                }
-                            }
-                            
-                            HStack(spacing: 8) {
-                                Text("\(module.exercises.count) exercises")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                
-                                if module.totalAttempts > 0 {
-                                    Text("•")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .foregroundStyle(.green)
-                                        Text("\(module.totalCorrectAttempts)")
-                                    }
-                                    .font(.caption)
-                                    
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "xmark.circle.fill")
-                                            .foregroundStyle(.red)
-                                        Text("\(module.totalIncorrectAttempts)")
-                                    }
-                                    .font(.caption)
-                                }
-                            }
-                        }
-                        .padding(.vertical, 2)
-                    }
-                }
-                .onDelete(perform: deleteModules)
-                .onMove(perform: moveModules)
-                
                 Button {
                     showAddModule = true
                 } label: {
                     Label("Add Module", systemImage: "plus.circle.fill")
                 }
-            } header: {
-                Text("Quiz Modules")
             }
         }
         .navigationTitle("Settings")
@@ -184,28 +194,69 @@ struct SettingsView: View {
         }
     }
     
+    @ViewBuilder
+    private func moduleRow(_ module: QuizModule) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(module.title)
+                    .font(.body)
+                Spacer()
+                if module.totalAttempts > 0 {
+                    Text("\(module.successPercentage)%")
+                        .font(.caption)
+                        .fontWeight(.bold)
+                        .foregroundStyle(module.successRate >= 0.7 ? .green : module.successRate >= 0.5 ? .orange : .red)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            (module.successRate >= 0.7 ? Color.green : module.successRate >= 0.5 ? Color.orange : Color.red).opacity(0.2)
+                        )
+                        .clipShape(Capsule())
+                }
+            }
+
+            HStack(spacing: 8) {
+                Text("\(module.exercises.count) exercises")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if module.totalAttempts > 0 {
+                    Text("•")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                        Text("\(module.totalCorrectAttempts)")
+                    }
+                    .font(.caption)
+
+                    HStack(spacing: 4) {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.red)
+                        Text("\(module.totalIncorrectAttempts)")
+                    }
+                    .font(.caption)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
     private func addModule() {
         guard !newModuleName.isEmpty else { return }
-        
+
         let newModule = QuizModule(title: newModuleName, order: quizModules.count)
         modelContext.insert(newModule)
         newModuleName = ""
     }
-    
-    private func deleteModules(at offsets: IndexSet) {
+
+    private func deleteModules(in group: [QuizModule], at offsets: IndexSet) {
         for index in offsets {
-            modelContext.delete(quizModules[index])
+            modelContext.delete(group[index])
         }
         reorderModules()
-    }
-    
-    private func moveModules(from source: IndexSet, to destination: Int) {
-        var updatedModules = quizModules
-        updatedModules.move(fromOffsets: source, toOffset: destination)
-        
-        for (index, module) in updatedModules.enumerated() {
-            module.order = index
-        }
     }
     
     private func reorderModules() {

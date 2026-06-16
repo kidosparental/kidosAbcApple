@@ -66,16 +66,30 @@ struct KeyboardTypingView: View {
     }
     
     // MARK: - Adaptive Sizing
+
+    /// Maximum letters per row before wrapping to a second row
+    private let maxLettersPerRow = 6
+
+    /// Split the target word into rows, balancing letters per row
+    private var letterRows: [Range<Int>] {
+        let n = targetWord.count
+        guard n > maxLettersPerRow else {
+            return [0..<n]
+        }
+        let half = (n + 1) / 2
+        return [0..<half, half..<n]
+    }
+
     private func calculateLetterSize(for size: CGSize) {
         let letterCount = targetWord.count
         guard letterCount > 0 else {
             letterSize = 70
             return
         }
-        
+
         // Determine available width based on orientation
         let availableWidth: CGFloat
-        
+
         if verticalSizeClass == .compact {
             // Landscape: Letters are on the right side
             let imageWidth = size.width * 0.4
@@ -87,15 +101,18 @@ struct KeyboardTypingView: View {
             let horizontalPadding: CGFloat = 40
             availableWidth = size.width - (horizontalPadding * 2)
         }
-        
+
         let containerPadding: CGFloat = 40
         let spacing: CGFloat = 12
-        let totalSpacing = spacing * CGFloat(letterCount - 1)
+
+        // Size based on the longest row, not the whole word
+        let lettersPerRow = letterRows.map { $0.count }.max() ?? letterCount
+        let totalSpacing = spacing * CGFloat(max(lettersPerRow - 1, 0))
         let effectiveWidth = availableWidth - containerPadding - totalSpacing
-        
-        let idealSize = effectiveWidth / CGFloat(letterCount)
-        
-        let minSize: CGFloat = 45
+
+        let idealSize = effectiveWidth / CGFloat(lettersPerRow)
+
+        let minSize: CGFloat = 40
         let maxSize: CGFloat = 80
         letterSize = min(max(idealSize, minSize), maxSize)
     }
@@ -161,14 +178,18 @@ struct KeyboardTypingView: View {
     
     private var typingArea: some View {
         VStack(spacing: 20) {
-            // Letter slots showing typed letters
-            HStack(spacing: 12) {
-                ForEach(0..<targetWord.count, id: \.self) { index in
-                    LetterSlotView(
-                        letter: index < typedText.count ? String(typedText[typedText.index(typedText.startIndex, offsetBy: index)]) : nil,
-                        letterSize: letterSize,
-                        isActive: index == typedText.count
-                    )
+            // Letter slots showing typed letters (wraps for long words)
+            VStack(spacing: 10) {
+                ForEach(Array(letterRows.enumerated()), id: \.offset) { _, range in
+                    HStack(spacing: 12) {
+                        ForEach(range, id: \.self) { index in
+                            LetterSlotView(
+                                letter: index < typedText.count ? String(typedText[typedText.index(typedText.startIndex, offsetBy: index)]) : nil,
+                                letterSize: letterSize,
+                                isActive: index == typedText.count
+                            )
+                        }
+                    }
                 }
             }
             .offset(x: shakeOffset)

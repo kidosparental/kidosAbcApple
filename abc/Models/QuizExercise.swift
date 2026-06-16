@@ -38,8 +38,8 @@ enum PlayDifficulty: String, CaseIterable, Identifiable {
         switch self {
         case .all: return true
         case .easy: return type == .audioToLetter
-        case .medium: return type == .keyboard || type == .dragAndDrop
-        case .hard: return type == .wordToPicture
+        case .medium: return type == .wordToPicture
+        case .hard: return type == .keyboard || type == .dragAndDrop
         }
     }
 }

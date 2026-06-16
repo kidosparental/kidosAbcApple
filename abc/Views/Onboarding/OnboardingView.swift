@@ -839,6 +839,22 @@ struct OnboardingView: View {
         dismiss()
     }
     
+    /// Get or create a module with the given title. Calls `result(didCreate:)` once with whether a new module was inserted.
+    private func ensureModule(title: String, order: Int, difficulty: PlayDifficulty, result: (Bool) -> Void) -> QuizModule {
+        if let existing = quizModules.first(where: { $0.title == title }) {
+            // Backfill difficulty for legacy modules that don't have one yet
+            if existing.difficulty == nil {
+                existing.difficulty = difficulty.rawValue
+            }
+            result(false)
+            return existing
+        }
+        let module = QuizModule(title: title, order: order, difficulty: difficulty.rawValue)
+        modelContext.insert(module)
+        result(true)
+        return module
+    }
+
     private func generateSampleContent() async {
         await MainActor.run {
             var addedModules = 0
@@ -862,18 +878,17 @@ struct OnboardingView: View {
             }
 
             for level in curriculum {
-                let existingModule = quizModules.first { $0.title == level.title }
-                let module: QuizModule
-                if let existing = existingModule {
-                    module = existing
-                } else {
-                    module = QuizModule(title: level.title, order: level.id - 1)
-                    modelContext.insert(module)
-                    addedModules += 1
-                }
-
                 switch curriculumChoice {
                 case .defaultTyping:
+                    // Single module per level, tagged as Hard
+                    let module = ensureModule(
+                        title: level.title,
+                        order: level.id - 1,
+                        difficulty: .hard
+                    ) { didCreate in
+                        if didCreate { addedModules += 1 }
+                    }
+
                     for wordItem in level.words {
                         let exerciseExists = module.exercises.contains {
                             $0.answer == wordItem.display
@@ -894,15 +909,14 @@ struct OnboardingView: View {
                     }
 
                 case .defaultMultipleChoice:
-                    // Skip module if it already contains MC-specific exercises
-                    let alreadyHasMC = module.exercises.contains {
-                        $0.questionFormat.exerciseTypeRaw == .audioToLetter
-                            || $0.questionFormat.exerciseTypeRaw == .wordToPicture
-                    }
-                    if alreadyHasMC { continue }
+                    // Easy module: random letter audio → letter MC
+                    let easyModule = ensureModule(
+                        title: "\(level.title) — Easy",
+                        order: (level.id - 1) * 3,
+                        difficulty: .easy
+                    ) { if $0 { addedModules += 1 } }
 
-                    for wordItem in level.words {
-                        // Easy: random letter audio → letter MC
+                    for _ in 0..<level.words.count {
                         let targetLetter = alphabet.randomElement() ?? "A"
                         let easyDistractors = alphabet.filter { $0 != targetLetter }.shuffled().prefix(3)
                         let easyOptions = (Array(easyDistractors) + [targetLetter]).shuffled()
@@ -913,38 +927,54 @@ struct OnboardingView: View {
                             languageCode: selectedLanguageForGuessing,
                             options: easyOptions,
                             questionFomat: QuestionFormat(showPicture: false, showSpeaker: true, exerciseTypeRaw: .audioToLetter),
-                            module: module
+                            module: easyModule
                         )
                         modelContext.insert(easyExercise)
                         addedExercises += 1
+                    }
 
-                        // Medium: current keyboard/drag-and-drop typing
+                    // Medium module: word text → picture MC
+                    let mediumModule = ensureModule(
+                        title: "\(level.title) — Medium",
+                        order: (level.id - 1) * 3 + 1,
+                        difficulty: .medium
+                    ) { if $0 { addedModules += 1 } }
+
+                    for wordItem in level.words {
+                        let hardDistractors = allAssets.filter { $0 != wordItem.asset }.shuffled().prefix(3)
+                        let mediumOptions = (Array(hardDistractors) + [wordItem.asset]).shuffled()
                         let mediumExercise = QuizExercise(
+                            questionAssetImg: wordItem.asset,
+                            hint: nil,
+                            answer: wordItem.display,
+                            languageCode: selectedLanguageForGuessing,
+                            options: mediumOptions,
+                            questionFomat: QuestionFormat(showPicture: false, showSpeaker: false, exerciseTypeRaw: .wordToPicture),
+                            module: mediumModule
+                        )
+                        modelContext.insert(mediumExercise)
+                        addedExercises += 1
+                    }
+
+                    // Hard module: typing/drag spelling
+                    let hardModule = ensureModule(
+                        title: "\(level.title) — Hard",
+                        order: (level.id - 1) * 3 + 2,
+                        difficulty: .hard
+                    ) { if $0 { addedModules += 1 } }
+
+                    for wordItem in level.words {
+                        let hardExercise = QuizExercise(
                             questionAssetImg: wordItem.asset,
                             hint: wordItem.display.uppercased().map { String($0) }.joined(separator: " "),
                             answer: wordItem.display,
                             languageCode: selectedLanguageForGuessing,
                             questionFomat: QuestionFormat(
-                                showPicture: questionFormat.showPicture,
-                                showSpeaker: questionFormat.showSpeaker,
+                                showPicture: true,
+                                showSpeaker: true,
                                 exerciseTypeRaw: mediumType
                             ),
-                            module: module
-                        )
-                        modelContext.insert(mediumExercise)
-                        addedExercises += 1
-
-                        // Hard: word text → picture MC
-                        let hardDistractors = allAssets.filter { $0 != wordItem.asset }.shuffled().prefix(3)
-                        let hardOptions = (Array(hardDistractors) + [wordItem.asset]).shuffled()
-                        let hardExercise = QuizExercise(
-                            questionAssetImg: wordItem.asset,
-                            hint: nil,
-                            answer: wordItem.display,
-                            languageCode: selectedLanguageForGuessing,
-                            options: hardOptions,
-                            questionFomat: QuestionFormat(showPicture: false, showSpeaker: false, exerciseTypeRaw: .wordToPicture),
-                            module: module
+                            module: hardModule
                         )
                         modelContext.insert(hardExercise)
                         addedExercises += 1

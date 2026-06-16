@@ -13,12 +13,50 @@ class QuizModule {
     var title: String
     var order: Int
 
+    // Raw value of PlayDifficulty (.easy, .medium, .hard, or nil for legacy/mixed modules)
+    var difficulty: String?
+
     @Relationship(deleteRule: .cascade, inverse: \QuizExercise.module)
     var exercises: [QuizExercise] = []
 
-    init(title: String, order: Int = 0) {
+    init(title: String, order: Int = 0, difficulty: String? = nil) {
         self.title = title
         self.order = order
+        self.difficulty = difficulty
+    }
+
+    var playDifficulty: PlayDifficulty? {
+        difficulty.flatMap { PlayDifficulty(rawValue: $0) }
+    }
+
+    /// Set of distinct difficulty buckets represented by this module's exercises
+    private var presentDifficulties: Set<PlayDifficulty> {
+        var set: Set<PlayDifficulty> = []
+        for exercise in exercises {
+            let type = exercise.questionFormat.exerciseTypeRaw
+            if PlayDifficulty.easy.includes(type) { set.insert(.easy) }
+            else if PlayDifficulty.medium.includes(type) { set.insert(.medium) }
+            else if PlayDifficulty.hard.includes(type) { set.insert(.hard) }
+        }
+        return set
+    }
+
+    /// A legacy module with no explicit difficulty and exercises across multiple buckets
+    var isMixed: Bool {
+        playDifficulty == nil && presentDifficulties.count > 1
+    }
+
+    /// Derive a difficulty from the exercises inside (used for legacy modules without an explicit one)
+    var derivedDifficulty: PlayDifficulty {
+        if let stored = playDifficulty { return stored }
+        var counts: [PlayDifficulty: Int] = [:]
+        for exercise in exercises {
+            let type = exercise.questionFormat.exerciseTypeRaw
+            if PlayDifficulty.easy.includes(type) { counts[.easy, default: 0] += 1 }
+            else if PlayDifficulty.medium.includes(type) { counts[.medium, default: 0] += 1 }
+            else if PlayDifficulty.hard.includes(type) { counts[.hard, default: 0] += 1 }
+        }
+        return counts.max(by: { $0.value < $1.value })?.key ?? .hard
     }
     
     // MARK: - Aggregated Statistics

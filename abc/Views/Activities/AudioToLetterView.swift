@@ -151,7 +151,8 @@ struct AudioToLetterView: View {
         if speechSynthesizer.isSpeaking {
             speechSynthesizer.stopSpeaking(at: .immediate)
         }
-        let utterance = AVSpeechUtterance(string: answer)
+        // Speak the letter in lowercase so AVSpeechSynthesizer says "s" instead of "Capital S"
+        let utterance = AVSpeechUtterance(string: answer.lowercased())
         let language = exercise.languageCode ?? "en-US"
         utterance.voice = AVSpeechSynthesisVoice(language: language)
         utterance.rate = 0.4

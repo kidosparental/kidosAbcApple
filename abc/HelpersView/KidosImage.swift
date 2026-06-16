@@ -23,6 +23,12 @@ struct KidosImage: View {
         exercise.questionAssetImg
     }
 
+    // Show speaker if explicitly enabled OR if we have a picture + answer to read aloud
+    private var shouldShowSpeaker: Bool {
+        if questionFormat.showSpeaker { return true }
+        return exercise.questionAssetImg != nil && (exercise.answer?.isEmpty == false)
+    }
+
     var body: some View {
         ZStack(alignment: .topTrailing) {
             if let data = imageData {
@@ -42,8 +48,7 @@ struct KidosImage: View {
                     .resizable()
                     .scaledToFit()
             }
-            if questionFormat.showSpeaker {
-                // Speaker button - always shown for exercises
+            if shouldShowSpeaker {
                 SpeakerButton(action: speakWord)
                     .padding(12)
             }

@@ -14,9 +14,18 @@ struct SuccessOverlay: View {
     
     var body: some View {
         ZStack {
-            // Semi-transparent dark background
-            Color.black.opacity(0.7)
-                .ignoresSafeArea()
+            // Radial gradient: clear at the checkmark, fading to dark at the edges
+            RadialGradient(
+                gradient: Gradient(stops: [
+                    .init(color: Color.black.opacity(0.0), location: 0.0),
+                    .init(color: Color.black.opacity(0.55), location: 0.6),
+                    .init(color: Color.black.opacity(0.9), location: 1.0)
+                ]),
+                center: .center,
+                startRadius: 40,
+                endRadius: 600
+            )
+            .ignoresSafeArea()
             
             VStack(spacing: 20) {
                 // Success icon
