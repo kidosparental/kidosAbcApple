@@ -17,9 +17,9 @@ struct SuccessOverlay: View {
             // Radial gradient: clear at the checkmark, fading to dark at the edges
             RadialGradient(
                 gradient: Gradient(stops: [
-                    .init(color: Color.black.opacity(0.0), location: 0.0),
-                    .init(color: Color.black.opacity(0.55), location: 0.6),
-                    .init(color: Color.black.opacity(0.9), location: 1.0)
+                    .init(color: Color.black.opacity(0.45), location: 0.0),
+                    .init(color: Color.black.opacity(0.75), location: 0.5),
+                    .init(color: Color.black.opacity(1.0), location: 1.0)
                 ]),
                 center: .center,
                 startRadius: 40,

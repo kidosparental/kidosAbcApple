@@ -44,10 +44,7 @@ struct DragAndDropTypingView: View {
     
     // Track current drag location
     @State private var currentDragLocation: CGPoint?
-    
-    // Success state
-    @State private var showSuccess = false
-    
+
     // Adaptive letter sizing
     @State private var letterSize: CGFloat = 70
     
@@ -63,11 +60,6 @@ struct DragAndDropTypingView: View {
                     landscapeLayout(size: geo.size)
                 } else {
                     portraitLayout(size: geo.size)
-                }
-                
-                // Success overlay
-                if showSuccess {
-                    SuccessOverlay()
                 }
             }
             .coordinateSpace(name: "GameArea")
@@ -358,18 +350,7 @@ struct DragAndDropTypingView: View {
         }
 
         if currentWord == targetWord {
-            // Success haptic
-            let generator = UINotificationFeedbackGenerator()
-            generator.notificationOccurred(.success)
-            
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
-                showSuccess = true
-            }
-            
-            // Delay callback to show success animation
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                finishCB(100)
-            }
+            finishCB(100)
         }
     }
     

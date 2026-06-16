@@ -43,6 +43,7 @@ struct MainView: View {
     @State private var currentModuleIndex: Int = 0
     @State private var childID: UUID = UUID() // Forces view recreation
     @State private var showRewardSheet: Bool = false
+    @State private var showSuccess: Bool = false
     
     var body: some View {
         NavigationStack {
@@ -81,6 +82,12 @@ struct MainView: View {
                     // 4. Bottom Control Bar (Next/Retry)
                     controlBar
                         .padding(.bottom, 20)
+                }
+
+                // 5. Full-screen success overlay (covers HUD + control bar)
+                if showSuccess {
+                    SuccessOverlay()
+                        .transition(.opacity)
                 }
             }
             .onAppear {
@@ -368,15 +375,24 @@ extension MainView {
     
     func handleActivityCompletion(score: Int) {
         scoreForActivity = score
-        
+
         // Record the attempt in the exercise
         if let exercise = currentExercise {
             if score > 0 {
                 exercise.recordCorrectAttempt()
-                // Success Sound or Haptic could go here
                 let generator = UINotificationFeedbackGenerator()
                 generator.notificationOccurred(.success)
                 points += pointsPerCorrectAnswer
+
+                // Show full-screen success overlay for ~1.5s before revealing the Next button
+                withAnimation(.easeOut(duration: 0.25)) {
+                    showSuccess = true
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    withAnimation(.easeIn(duration: 0.25)) {
+                        showSuccess = false
+                    }
+                }
             } else {
                 exercise.recordIncorrectAttempt()
                 let generator = UINotificationFeedbackGenerator()

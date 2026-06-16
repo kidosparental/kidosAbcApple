@@ -11,7 +11,6 @@ struct WordToPictureView: View {
     @Bindable var exercise: QuizExercise
     var finishCB: (Int) -> Void
 
-    @State private var showSuccess = false
     @State private var shakeIndex: Int? = nil
 
     private var options: [String] {
@@ -25,10 +24,6 @@ struct WordToPictureView: View {
                     landscapeLayout
                 } else {
                     portraitLayout
-                }
-
-                if showSuccess {
-                    SuccessOverlay()
                 }
             }
         }
@@ -128,14 +123,7 @@ struct WordToPictureView: View {
 
     private func handleSelection(_ asset: String, at index: Int) {
         if asset == exercise.questionAssetImg {
-            let generator = UINotificationFeedbackGenerator()
-            generator.notificationOccurred(.success)
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
-                showSuccess = true
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                finishCB(100)
-            }
+            finishCB(100)
         } else {
             let generator = UINotificationFeedbackGenerator()
             generator.notificationOccurred(.error)

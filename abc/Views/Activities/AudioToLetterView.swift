@@ -13,7 +13,6 @@ struct AudioToLetterView: View {
     var finishCB: (Int) -> Void
 
     @State private var speechSynthesizer = AVSpeechSynthesizer()
-    @State private var showSuccess = false
     @State private var shakeIndex: Int? = nil
     @State private var hasAutoSpoken = false
 
@@ -28,10 +27,6 @@ struct AudioToLetterView: View {
                     landscapeLayout
                 } else {
                     portraitLayout
-                }
-
-                if showSuccess {
-                    SuccessOverlay()
                 }
             }
             .onAppear {
@@ -166,14 +161,7 @@ struct AudioToLetterView: View {
 
     private func handleSelection(_ letter: String, at index: Int) {
         if letter == exercise.answer {
-            let generator = UINotificationFeedbackGenerator()
-            generator.notificationOccurred(.success)
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
-                showSuccess = true
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                finishCB(100)
-            }
+            finishCB(100)
         } else {
             let generator = UINotificationFeedbackGenerator()
             generator.notificationOccurred(.error)

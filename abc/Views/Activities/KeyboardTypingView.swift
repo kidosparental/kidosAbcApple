@@ -19,10 +19,7 @@ struct KeyboardTypingView: View {
     // MARK: - State Properties
     @State private var targetWord = ""
     @State private var typedText = ""
-    
-    // Success state
-    @State private var showSuccess = false
-    
+
     // Keyboard focus
     @FocusState private var isTextFieldFocused: Bool
     
@@ -42,11 +39,6 @@ struct KeyboardTypingView: View {
                     landscapeLayout(size: geo.size)
                 } else {
                     portraitLayout(size: geo.size)
-                }
-                
-                // Success overlay
-                if showSuccess {
-                    SuccessOverlay()
                 }
             }
             .onAppear {
@@ -119,26 +111,25 @@ struct KeyboardTypingView: View {
 
     // MARK: - Layouts
     
-    // 📱 Portrait: Everything stacked vertically
+    // 📱 Portrait: Image scrolls in the top area; typing slots are pinned just above the keyboard
     func portraitLayout(size: CGSize) -> some View {
         ScrollView {
-            VStack(spacing: 20) {
-                // Image with speaker button
-                VStack(spacing: 8) {
-                    KidosImage(exercise: exercise, questionFormat: exercise.questionFormat)
-                        .frame(maxHeight: 200)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
-                }
-                .padding(.horizontal)
-                .padding(.top, 20)
-                
-                typingArea
-                    .padding(.bottom, 20)
+            VStack(spacing: 8) {
+                KidosImage(exercise: exercise, questionFormat: exercise.questionFormat)
+                    .frame(maxHeight: isTextFieldFocused ? 140 : 200)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
             }
+            .padding(.horizontal)
+            .padding(.top, 20)
+            .animation(.easeInOut(duration: 0.25), value: isTextFieldFocused)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .safeAreaInset(edge: .bottom) {
+            typingArea
+                .padding(.horizontal)
+                .padding(.vertical, 12)
+        }
     }
     
     // 📺 Landscape: Image Left, Interactive Elements Right
@@ -230,7 +221,6 @@ struct KeyboardTypingView: View {
     private func setupGame() {
         targetWord = (exercise.answer ?? "").uppercased()
         typedText = ""
-        showSuccess = false
         wrongAttempts = 0
         shakeOffset = 0
     }
@@ -257,21 +247,9 @@ struct KeyboardTypingView: View {
 
     private func checkAnswer() {
         if typedText == targetWord {
-            // Success haptic
-            let generator = UINotificationFeedbackGenerator()
-            generator.notificationOccurred(.success)
-            
-            // Remove keyboard focus only on success
+            // Remove keyboard focus on success
             isTextFieldFocused = false
-            
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
-                showSuccess = true
-            }
-            
-            // Delay callback to show success animation
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                finishCB(100)
-            }
+            finishCB(100)
         } else {
             // Wrong answer - shake animation
             wrongAttempts += 1
