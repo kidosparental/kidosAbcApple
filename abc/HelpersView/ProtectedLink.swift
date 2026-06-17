@@ -9,6 +9,12 @@ struct ProtectedLink<Label: View, Destination: View>: View {
 
     var body: some View {
         Button {
+            // Dismiss any keyboard already showing (e.g. typing exercise) so the
+            // number pad doesn't fight with the previous keyboard.
+            UIApplication.shared.sendAction(
+                #selector(UIResponder.resignFirstResponder),
+                to: nil, from: nil, for: nil
+            )
             showChallenge = true
         } label: {
             label()
@@ -18,7 +24,7 @@ struct ProtectedLink<Label: View, Destination: View>: View {
                 showChallenge = false
                 if passed { navigate = true }
             }
-            .presentationDetents([.height(260)])
+            .presentationDetents([.height(420)])
             .presentationDragIndicator(.visible)
         }
         .navigationDestination(isPresented: $navigate) {
@@ -37,12 +43,12 @@ private struct ParentChallengeSheet: View {
     @FocusState private var isFieldFocused: Bool
 
     var body: some View {
-        VStack(spacing: 20) {
-            VStack(spacing: 8) {
+        VStack(spacing: 28) {
+            VStack(spacing: 10) {
                 Text("Solve to Continue")
-                    .font(.headline)
+                    .font(.title2.bold())
                 Text("Prove you're a parent by solving this multiplication task.")
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
@@ -52,31 +58,37 @@ private struct ParentChallengeSheet: View {
                 .focused($isFieldFocused)
                 .textFieldStyle(.roundedBorder)
                 .multilineTextAlignment(.center)
-                .font(.title3)
+                .font(.title)
                 .padding(.horizontal)
-                .submitLabel(.done)
-                .onSubmit(submit)
 
             if showError {
                 Text("Try again")
-                    .font(.caption)
+                    .font(.callout)
                     .foregroundStyle(.red)
             }
 
-            HStack(spacing: 12) {
-                Button("Cancel", role: .cancel) {
+            HStack(spacing: 16) {
+                Button(role: .cancel) {
                     completion(false)
+                } label: {
+                    Text("Cancel")
+                        .font(.title3.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 56)
                 }
                 .buttonStyle(.bordered)
-                .frame(maxWidth: .infinity)
+                .controlSize(.large)
 
-                Button("OK", action: submit)
-                    .buttonStyle(.borderedProminent)
-                    .frame(maxWidth: .infinity)
+                Button(action: submit) {
+                    Text("OK")
+                        .font(.title3.weight(.bold))
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
             }
             .padding(.horizontal)
         }
-        .padding(.vertical, 20)
+        .padding(.vertical, 28)
         .onAppear {
             // Refresh the problem each time the sheet opens
             a = Int.random(in: 2...9)

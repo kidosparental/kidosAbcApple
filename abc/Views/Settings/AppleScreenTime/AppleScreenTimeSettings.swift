@@ -82,17 +82,16 @@ struct AppleScreenTimeSettings: View {
             .onAppear {
                 checkDeviceActivityMonitors()
             }
-            // 3. Updated onChange to use the explicit `newSelection` parameter
-            .onChange(of: selection) { newSelection in
+            .onChange(of: selection) { _, newSelection in
                 // This block runs whenever the user finishes making a new selection
                 print("Selection updated:")
                 print("- \(newSelection.applicationTokens.count) apps")
                 print("- \(newSelection.categoryTokens.count) categories")
                 print("- \(newSelection.webDomainTokens.count) websites")
-                
+
                 // Save the new selection to UserDefaults
                 saveSelection(newSelection)
-                
+
                 // Immediately apply the restrictions to block the selected content
                 applyRestrictions(selection: newSelection)
             }
@@ -124,7 +123,7 @@ struct AppleScreenTimeSettings: View {
             return "Denied"
         case .approved:
             return "Approved"
-        @unknown default:
+        default:
             return "Unknown"
         }
     }

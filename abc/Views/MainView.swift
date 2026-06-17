@@ -84,10 +84,16 @@ struct MainView: View {
                         .padding(.bottom, 20)
                 }
 
-                // 5. Full-screen success overlay (covers HUD + control bar)
+                // 5. Full-screen success overlay (covers HUD + control bar).
+                // Stays up until the user taps the embedded Next button.
                 if showSuccess {
-                    SuccessOverlay()
-                        .transition(.opacity)
+                    SuccessOverlay {
+                        withAnimation(.easeIn(duration: 0.25)) {
+                            showSuccess = false
+                        }
+                        generateNewActivity()
+                    }
+                    .transition(.opacity)
                 }
             }
             .onAppear {
@@ -384,14 +390,10 @@ extension MainView {
                 generator.notificationOccurred(.success)
                 points += pointsPerCorrectAnswer
 
-                // Show full-screen success overlay for ~1.5s before revealing the Next button
+                // Show full-screen success overlay. It stays up until the
+                // user taps its embedded "Next Exercise" button.
                 withAnimation(.easeOut(duration: 0.25)) {
                     showSuccess = true
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                    withAnimation(.easeIn(duration: 0.25)) {
-                        showSuccess = false
-                    }
                 }
             } else {
                 exercise.recordIncorrectAttempt()

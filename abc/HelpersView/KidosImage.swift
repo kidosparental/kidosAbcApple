@@ -11,12 +11,16 @@ import AVFoundation
 struct KidosImage: View {
     var exercise: QuizExercise
     var questionFormat: QuestionFormat
+    /// Scales the speaker button so it shrinks/grows with the image it sits on.
+    /// 1.0 = default size, 0.5 = half size, etc.
+    var speakerScale: CGFloat = 1.0
     @State private var imageData: Data?
     @State private var speechSynthesizer = AVSpeechSynthesizer()
-    
-    init(exercise: QuizExercise, questionFormat: QuestionFormat) {
+
+    init(exercise: QuizExercise, questionFormat: QuestionFormat, speakerScale: CGFloat = 1.0) {
         self.exercise = exercise
         self.questionFormat = questionFormat
+        self.speakerScale = speakerScale
     }
     
     private var assetName: String? {
@@ -31,26 +35,33 @@ struct KidosImage: View {
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            if let data = imageData {
+            Group {
+                if let data = imageData {
 #if canImport(UIKit)
-                Image(uiImage: UIImage(data: data)!)
-                    .resizable()
-                    .scaledToFit()
-                
+                    Image(uiImage: UIImage(data: data)!)
+                        .resizable()
+                        .scaledToFit()
 #elseif canImport(AppKit)
-                Image(nsImage: NSImage(data: data)!)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(minHeight: 300, maxHeight: 300)
+                    Image(nsImage: NSImage(data: data)!)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(minHeight: 300, maxHeight: 300)
 #endif
-            } else {
-                Image(systemName: "photo")
-                    .resizable()
-                    .scaledToFit()
+                } else {
+                    Image(systemName: "photo")
+                        .resizable()
+                        .scaledToFit()
+                }
             }
+            // Apply the rounded corners directly to the image content so the
+            // visible image always has rounded edges — even when the outer
+            // frame is larger than the image (letterboxed) and the parent's
+            // .clipShape only rounds the empty frame, not the picture itself.
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+
             if shouldShowSpeaker {
-                SpeakerButton(action: speakWord)
-                    .padding(12)
+                SpeakerButton(action: speakWord, scale: speakerScale)
+                    .padding(12 * speakerScale)
             }
         }
         .onAppear {
@@ -125,8 +136,12 @@ struct KidosImage: View {
 // MARK: - Speaker Button
 struct SpeakerButton: View {
     let action: () -> Void
+    var scale: CGFloat = 1.0
     @State private var isPressed = false
-    
+
+    private var diameter: CGFloat { 56 * scale }
+    private var iconSize: CGFloat { 24 * scale }
+
     var body: some View {
         Button(action: {
             action()
@@ -141,16 +156,16 @@ struct SpeakerButton: View {
                             endPoint: .bottomTrailing
                         )
                     )
-                    .frame(width: 56, height: 56)
-                
+                    .frame(width: diameter, height: diameter)
+
                 // Border
                 Circle()
                     .strokeBorder(Color(hex: "FF9800").opacity(0.6), lineWidth: 2)
-                    .frame(width: 56, height: 56)
-                
+                    .frame(width: diameter, height: diameter)
+
                 // Speaker icon
                 Image(systemName: "speaker.wave.3.fill")
-                    .font(.system(size: 24))
+                    .font(.system(size: iconSize))
                     .foregroundStyle(
                         LinearGradient(
                             colors: [Color(hex: "3E2723"), Color(hex: "5D4037")],
@@ -160,7 +175,7 @@ struct SpeakerButton: View {
                     )
             }
             .scaleEffect(isPressed ? 0.9 : 1.0)
-            .shadow(color: .black.opacity(0.4), radius: 8, x: 0, y: 4)
+            .shadow(color: .black.opacity(0.4), radius: 8 * scale, x: 0, y: 4 * scale)
         }
         .buttonStyle(PlainButtonStyle())
         .simultaneousGesture(

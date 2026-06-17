@@ -95,7 +95,7 @@ struct OnboardingView: View {
             isPresented: $isPickerPresented,
             selection: $selection
         )
-        .onChange(of: selection) { newSelection in
+        .onChange(of: selection) { _, newSelection in
             print("Fun time apps selected:")
             print("- \(newSelection.applicationTokens.count) apps")
             print("- \(newSelection.categoryTokens.count) categories")

@@ -30,6 +30,9 @@ struct KeyboardTypingView: View {
     // Adaptive sizing
     @State private var letterSize: CGFloat = 70
 
+    // Manually-tracked keyboard height so we can shrink the layout to fit above it
+    @State private var keyboardHeight: CGFloat = 0
+
     // MARK: - View Body
     var body: some View {
         GeometryReader { geo in
@@ -51,9 +54,35 @@ struct KeyboardTypingView: View {
             .onChange(of: verticalSizeClass) { oldValue, newValue in
                 calculateLetterSize(for: geo.size)
             }
+            .onChange(of: keyboardHeight) { _, _ in
+                calculateLetterSize(for: geo.size)
+            }
             .onChange(of: typedText) { oldValue, newValue in
                 handleTextChange(newValue)
             }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                updateKeyboardHeight(from: note)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { note in
+                let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
+                withAnimation(.easeOut(duration: duration)) {
+                    keyboardHeight = 0
+                }
+                // Clear our focus state so SwiftUI doesn't immediately re-focus
+                // the hidden TextField (which would re-show the keyboard, e.g.
+                // when the parent settings sheet is being presented).
+                isTextFieldFocused = false
+            }
+        }
+    }
+
+    private func updateKeyboardHeight(from note: Notification) {
+        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        let screenMaxY = UIScreen.main.bounds.maxY
+        let visible = max(0, screenMaxY - frame.minY)
+        let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
+        withAnimation(.easeOut(duration: duration)) {
+            keyboardHeight = visible
         }
     }
     
@@ -81,15 +110,17 @@ struct KeyboardTypingView: View {
 
         // Determine available width based on orientation
         let availableWidth: CGFloat
+        let isLandscape = size.width > size.height
+        let isKeyboardUp = keyboardHeight > 0
 
-        if verticalSizeClass == .compact {
-            // Landscape: Letters are on the right side
+        if isLandscape && !isKeyboardUp {
+            // Landscape with no keyboard: Letters are on the right side
             let imageWidth = size.width * 0.4
             let layoutSpacing: CGFloat = 30
             let sideMargin: CGFloat = 40
             availableWidth = size.width - imageWidth - layoutSpacing - sideMargin
         } else {
-            // Portrait: Letters span full width
+            // Portrait OR landscape-with-keyboard: Letters span full width
             let horizontalPadding: CGFloat = 40
             availableWidth = size.width - (horizontalPadding * 2)
         }
@@ -104,65 +135,126 @@ struct KeyboardTypingView: View {
 
         let idealSize = effectiveWidth / CGFloat(lettersPerRow)
 
-        let minSize: CGFloat = 40
-        let maxSize: CGFloat = 80
+        let minSize: CGFloat = 36
+        // Cap slot size more aggressively when the keyboard is up so 2-row
+        // words don't dominate the remaining vertical space.
+        let maxSize: CGFloat = keyboardHeight > 0 ? 56 : 80
         letterSize = min(max(idealSize, minSize), maxSize)
     }
 
     // MARK: - Layouts
     
-    // 📱 Portrait: Image scrolls in the top area; typing slots are pinned just above the keyboard
+    // 📱 Portrait: When the keyboard appears, reserve space for it with bottom
+    // padding (and disable SwiftUI's automatic offset) so the entire content
+    // shrinks to fit above the keyboard instead of being pushed off-screen.
     func portraitLayout(size: CGSize) -> some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                KidosImage(exercise: exercise, questionFormat: exercise.questionFormat)
-                    .frame(maxHeight: isTextFieldFocused ? 140 : 200)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
-            }
-            .padding(.horizontal)
-            .padding(.top, 20)
-            .animation(.easeInOut(duration: 0.25), value: isTextFieldFocused)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .safeAreaInset(edge: .bottom) {
+        let isKeyboardUp = keyboardHeight > 0
+        let availableHeight = size.height - keyboardHeight - 32 // padding budget
+
+        return VStack(spacing: 12) {
+            KidosImage(exercise: exercise, questionFormat: exercise.questionFormat)
+                .frame(maxHeight: imageHeight(for: availableHeight, keyboardUp: isKeyboardUp))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
+
+            Spacer(minLength: 0)
+
             typingArea
-                .padding(.horizontal)
-                .padding(.vertical, 12)
+        }
+        .padding(.horizontal)
+        .padding(.top, 16)
+        .padding(.bottom, 12 + keyboardHeight)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.easeOut(duration: 0.25), value: keyboardHeight)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+    }
+
+    private func imageHeight(for availableHeight: CGFloat, keyboardUp: Bool) -> CGFloat {
+        let typingAreaEstimate: CGFloat = 220 // approx height of slots + padding
+        let remaining = max(0, availableHeight - typingAreaEstimate)
+        if keyboardUp {
+            // Cap aggressively so the slots are always visible on small phones,
+            // but enforce a minimum so the image doesn't vanish when vertical
+            // space is very tight (e.g. iPhone landscape with the keyboard up).
+            return max(80, min(remaining, 130))
+        } else {
+            return min(remaining, 200)
         }
     }
     
-    // 📺 Landscape: Image Left, Interactive Elements Right
+    // 📺 Landscape: Image Left, Interactive Elements Right.
+    // When the keyboard is up we stack vertically (image on top, text boxes
+    // below) so the keyboard rests directly beneath the text boxes instead of
+    // making them appear shoved to one side.
+    @ViewBuilder
     func landscapeLayout(size: CGSize) -> some View {
-        HStack(spacing: 20) {
-            // Left: Image with speaker button
-            VStack(spacing: 12) {
-                Spacer()
-                
-                KidosImage(exercise: exercise, questionFormat: exercise.questionFormat)
-                    .aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: size.width * 0.5, maxHeight: size.height * 0.85)
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
-                    .shadow(color: .black.opacity(0.5), radius: 15, x: 0, y: 8)
+        if keyboardHeight > 0 {
+            landscapeKeyboardUpLayout(size: size)
+        } else {
+            HStack(spacing: 20) {
+                // Left: Image with speaker button
+                VStack(spacing: 12) {
+                    Spacer()
 
-                Spacer()
+                    KidosImage(exercise: exercise, questionFormat: exercise.questionFormat)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: size.width * 0.5, maxHeight: size.height * 0.85)
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .shadow(color: .black.opacity(0.5), radius: 15, x: 0, y: 8)
+
+                    Spacer()
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 20)
+                .frame(width: size.width * 0.5)
+
+                // Right: Typing area
+                VStack(spacing: 30) {
+                    Spacer()
+
+                    typingArea
+
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.trailing, 16)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 20)
-            .frame(width: size.width * 0.5)
-            
-            // Right: Typing area
-            VStack(spacing: 30) {
-                Spacer()
-                
-                typingArea
-                
-                Spacer()
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.trailing, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    // Landscape, keyboard-up: vertical stack so image + text boxes shift up
+    // and the keyboard ends up directly beneath the slots. The image expands
+    // to fill all the space between the top HUD and the typing slots, and the
+    // speaker button scales with it so it doesn't dominate small images.
+    private func landscapeKeyboardUpLayout(size: CGSize) -> some View {
+        // Reference height we consider "normal" for the image — used to derive
+        // a scale factor for the speaker button so it shrinks with the image.
+        let referenceImageHeight: CGFloat = 240
+
+        return VStack(spacing: 12) {
+            GeometryReader { imgGeo in
+                let speakerScale = max(0.45, min(1.0, imgGeo.size.height / referenceImageHeight))
+
+                KidosImage(
+                    exercise: exercise,
+                    questionFormat: exercise.questionFormat,
+                    speakerScale: speakerScale
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            typingArea
+        }
+        .padding(.horizontal)
+        .padding(.top, 16)
+        .padding(.bottom, 12 + keyboardHeight)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.easeOut(duration: 0.25), value: keyboardHeight)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
     }
 
     // MARK: - Child Views

@@ -127,11 +127,11 @@ struct SettingsView: View {
 
                 Toggle(isOn: $hardModeUsesDrag) {
                     HStack(spacing: 12) {
-                        Image(systemName: ExerciseType.dragAndDrop.icon)
+                        Image(systemName: hardModeUsesDrag ? ExerciseType.dragAndDrop.icon : ExerciseType.keyboard.icon)
                             .foregroundStyle(.orange)
                             .frame(width: 24)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Hard Mode: Drag & Drop")
+                            Text(hardModeUsesDrag ? "Hard Mode: Drag & Drop" : "Hard Mode: Keyboard Typing")
                             Text(hardModeUsesDrag ? "Drag letters into place" : "Type with the keyboard")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
