@@ -367,9 +367,10 @@ struct KeyboardTypingView: View {
                 }
             }
             
-            // Clear typed text after a short delay
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                withAnimation {
+            // Clear typed text once the shake is done so the user immediately
+            // sees the slots empty and ready for another attempt.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                withAnimation(.easeOut(duration: 0.2)) {
                     typedText = ""
                 }
                 // Keep keyboard focused so user can try again

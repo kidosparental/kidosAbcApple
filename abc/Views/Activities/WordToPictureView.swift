@@ -6,15 +6,18 @@
 //
 
 import SwiftUI
+import AudioToolbox
 
 struct WordToPictureView: View {
     @Bindable var exercise: QuizExercise
     var finishCB: (Int) -> Void
 
     @State private var shakeIndex: Int? = nil
+    @State private var isLocked = false
+    @State private var displayedOptions: [String] = []
 
     private var options: [String] {
-        exercise.options ?? []
+        displayedOptions
     }
 
     var body: some View {
@@ -24,6 +27,11 @@ struct WordToPictureView: View {
                     landscapeLayout
                 } else {
                     portraitLayout
+                }
+            }
+            .onAppear {
+                if displayedOptions.isEmpty {
+                    displayedOptions = exercise.options ?? []
                 }
             }
         }
@@ -90,7 +98,7 @@ struct WordToPictureView: View {
 
     private var pictureGrid: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
-            ForEach(Array(options.enumerated()), id: \.offset) { idx, asset in
+            ForEach(Array(options.enumerated()), id: \.element) { idx, asset in
                 Button {
                     handleSelection(asset, at: idx)
                 } label: {
@@ -98,9 +106,11 @@ struct WordToPictureView: View {
                         .offset(x: shakeIndex == idx ? 10 : 0)
                 }
                 .buttonStyle(.plain)
+                .disabled(isLocked)
             }
         }
         .padding(.horizontal, 24)
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: displayedOptions)
     }
 
     private func pictureCard(asset: String) -> some View {
@@ -122,11 +132,17 @@ struct WordToPictureView: View {
     }
 
     private func handleSelection(_ asset: String, at index: Int) {
+        guard !isLocked else { return }
+
         if asset == exercise.questionAssetImg {
             finishCB(100)
         } else {
-            let generator = UINotificationFeedbackGenerator()
-            generator.notificationOccurred(.error)
+            isLocked = true
+
+            // Buzz: error haptic + system vibrate
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+
             withAnimation(.spring(response: 0.15, dampingFraction: 0.2)) {
                 shakeIndex = index
             }
@@ -134,6 +150,21 @@ struct WordToPictureView: View {
                 withAnimation(.spring(response: 0.15, dampingFraction: 0.2)) {
                     shakeIndex = nil
                 }
+            }
+
+            // Reshuffle the picture choices so the previously-tapped tile
+            // moves and the child has to look again.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                var shuffled = displayedOptions.shuffled()
+                if shuffled == displayedOptions, shuffled.count > 1 {
+                    shuffled.swapAt(0, shuffled.count - 1)
+                }
+                displayedOptions = shuffled
+            }
+
+            // Lock taps for ~1 second so they can't mash through wrong answers.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                isLocked = false
             }
         }
     }

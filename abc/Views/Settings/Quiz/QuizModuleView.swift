@@ -15,9 +15,31 @@ struct QuizModuleDetailView: View {
     @Bindable var module: QuizModule
     @State private var showAddExercise = false
     @State private var exerciseToEdit: QuizExercise?
-    
+    @State private var practiceThisSet = false
+
     var body: some View {
         List {
+            Section {
+                Button {
+                    practiceThisSet = true
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "play.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(.green)
+                        Text("Practice this set")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.bold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 6)
+                }
+                .disabled(module.exercises.isEmpty)
+            }
+
             Section {
                 TextField("Module Title", text: $module.title)
             } header: {
@@ -168,6 +190,11 @@ struct QuizModuleDetailView: View {
         }
         .sheet(item: $exerciseToEdit) { exercise in
             EditExerciseView(exercise: exercise)
+        }
+        .fullScreenCover(isPresented: $practiceThisSet) {
+            MainView(restrictedModule: module) {
+                practiceThisSet = false
+            }
         }
     }
     

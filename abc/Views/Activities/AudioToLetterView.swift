@@ -7,6 +7,7 @@
 
 import SwiftUI
 import AVFoundation
+import AudioToolbox
 
 struct AudioToLetterView: View {
     @Bindable var exercise: QuizExercise
@@ -15,9 +16,11 @@ struct AudioToLetterView: View {
     @State private var speechSynthesizer = AVSpeechSynthesizer()
     @State private var shakeIndex: Int? = nil
     @State private var hasAutoSpoken = false
+    @State private var isLocked = false
+    @State private var displayedOptions: [String] = []
 
     private var options: [String] {
-        exercise.options ?? []
+        displayedOptions
     }
 
     var body: some View {
@@ -30,6 +33,9 @@ struct AudioToLetterView: View {
                 }
             }
             .onAppear {
+                if displayedOptions.isEmpty {
+                    displayedOptions = exercise.options ?? []
+                }
                 guard !hasAutoSpoken else { return }
                 hasAutoSpoken = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -110,7 +116,7 @@ struct AudioToLetterView: View {
 
     private var letterGrid: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
-            ForEach(Array(options.enumerated()), id: \.offset) { idx, letter in
+            ForEach(Array(options.enumerated()), id: \.element) { idx, letter in
                 Button {
                     handleSelection(letter, at: idx)
                 } label: {
@@ -136,9 +142,11 @@ struct AudioToLetterView: View {
                         .offset(x: shakeIndex == idx ? 10 : 0)
                 }
                 .buttonStyle(.plain)
+                .disabled(isLocked)
             }
         }
         .padding(.horizontal, 24)
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: displayedOptions)
     }
 
     private func speakLetter() {
@@ -160,11 +168,18 @@ struct AudioToLetterView: View {
     }
 
     private func handleSelection(_ letter: String, at index: Int) {
+        guard !isLocked else { return }
+
         if letter == exercise.answer {
             finishCB(100)
         } else {
-            let generator = UINotificationFeedbackGenerator()
-            generator.notificationOccurred(.error)
+            isLocked = true
+
+            // Buzz the phone — error haptic + system vibrate for a stronger
+            // tactile cue that the answer was wrong.
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+
             withAnimation(.spring(response: 0.15, dampingFraction: 0.2)) {
                 shakeIndex = index
             }
@@ -172,6 +187,22 @@ struct AudioToLetterView: View {
                 withAnimation(.spring(response: 0.15, dampingFraction: 0.2)) {
                     shakeIndex = nil
                 }
+            }
+
+            // Reshuffle the answer choices so the wrong button moves and the
+            // child has to look at the options again.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                var shuffled = displayedOptions.shuffled()
+                // Make sure the order actually changes when possible
+                if shuffled == displayedOptions, shuffled.count > 1 {
+                    shuffled.swapAt(0, shuffled.count - 1)
+                }
+                displayedOptions = shuffled
+            }
+
+            // Prevent any taps for ~1 second after a wrong answer.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                isLocked = false
             }
         }
     }

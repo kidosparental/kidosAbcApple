@@ -19,11 +19,24 @@ struct MainView: View {
     @AppStorage("gameDifficulty") private var gameDifficulty: String = PlayDifficulty.all.rawValue
     @AppStorage("hardModeUsesDrag") private var hardModeUsesDrag: Bool = false
 
+    /// When set, the activity loop only picks exercises from this module and
+    /// ignores the global difficulty/drag-mode settings. Used by the
+    /// "Practice this set" entry point from a module's detail screen.
+    var restrictedModule: QuizModule? = nil
+    /// When provided, the HUD shows a close button (instead of the settings
+    /// gear) that calls this handler to dismiss the practice session.
+    var onClose: (() -> Void)? = nil
+
     private var selectedDifficulty: PlayDifficulty {
         PlayDifficulty(rawValue: gameDifficulty) ?? .all
     }
 
     private func matchesGameSettings(_ exercise: QuizExercise) -> Bool {
+        // In restricted-practice mode, accept every exercise in the module
+        // regardless of the global difficulty/drag toggle so the user can
+        // actually run through the set they picked.
+        if restrictedModule != nil { return true }
+
         let type = exercise.questionFormat.exerciseTypeRaw
         guard selectedDifficulty.includes(type) else { return false }
         // In Hard mode, also respect the drag/type toggle
@@ -32,9 +45,16 @@ struct MainView: View {
         }
         return true
     }
-    
+
     @Query(sort: \QuizModule.order) private var modules: [QuizModule]
     @Query private var exercises: [QuizExercise]
+
+    /// The modules the activity loop should pick from — either the single
+    /// restricted module or all modules in display order.
+    private var activeModules: [QuizModule] {
+        if let restrictedModule { return [restrictedModule] }
+        return modules
+    }
 
     // MARK: - View State
     @State private var scoreForActivity: Int? = nil
@@ -149,15 +169,15 @@ extension MainView {
             Spacer()
             
             // Module Progress Indicator with Progress Bar
-            if !modules.isEmpty, let currentModule = currentModule {
+            if !activeModules.isEmpty, let currentModule = currentModule {
                 VStack(spacing: 4) {
                     HStack(spacing: 8) {
                         Text(currentModule.title)
                             .font(.caption2)
                             .foregroundStyle(SleepTheme.textSecondary)
                             .lineLimit(1)
-                        
-                        Text("Module \(currentModuleIndex + 1)/\(modules.count)")
+
+                        Text("Module \(currentModuleIndex + 1)/\(activeModules.count)")
                             .font(.caption2)
                             .fontWeight(.bold)
                             .foregroundStyle(SleepTheme.textPrimary)
@@ -206,16 +226,28 @@ extension MainView {
             
             Spacer()
             
-            // Settings Gear (Protected)
-            ProtectedLink {
-                Image(systemName: "gearshape.fill")
-                    .font(.title2)
-                    .foregroundStyle(SleepTheme.textSecondary)
-                    .padding(10)
-                    .background(.ultraThinMaterial)
-                    .clipShape(Circle())
-            } destination: {
-                SettingsView()
+            // Right side: either a close button (restricted practice mode) or
+            // the protected settings gear.
+            if let onClose {
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.title2)
+                        .foregroundStyle(SleepTheme.textSecondary)
+                        .padding(10)
+                        .background(.ultraThinMaterial)
+                        .clipShape(Circle())
+                }
+            } else {
+                ProtectedLink {
+                    Image(systemName: "gearshape.fill")
+                        .font(.title2)
+                        .foregroundStyle(SleepTheme.textSecondary)
+                        .padding(10)
+                        .background(.ultraThinMaterial)
+                        .clipShape(Circle())
+                } destination: {
+                    SettingsView()
+                }
             }
         }
         .padding(.horizontal)
@@ -252,7 +284,7 @@ extension MainView {
             } else {
                 // Empty State
                 VStack(spacing: 15) {
-                    if modules.isEmpty {
+                    if activeModules.isEmpty {
                         Image(systemName: "books.vertical.fill")
                             .font(.system(size: 50))
                             .foregroundStyle(SleepTheme.textSecondary)
@@ -262,19 +294,25 @@ extension MainView {
                         Text("Add some exercises in Settings.")
                             .font(.caption)
                             .foregroundStyle(SleepTheme.textSecondary)
-                    } else if currentModuleIndex >= modules.count {
+                    } else if currentModuleIndex >= activeModules.count {
                         // All modules completed!
                         Image(systemName: "star.circle.fill")
                             .font(.system(size: 60))
                             .foregroundStyle(.yellow)
-                        Text("All Modules Completed! 🎉")
+                        Text(restrictedModule == nil ? "All Modules Completed! 🎉" : "Set Completed! 🎉")
                             .font(.title2)
                             .fontWeight(.bold)
                             .foregroundStyle(SleepTheme.textPrimary)
-                        Text("You've finished all \(modules.count) modules!")
-                            .font(.caption)
-                            .foregroundStyle(SleepTheme.textSecondary)
-                        
+                        if restrictedModule == nil {
+                            Text("You've finished all \(activeModules.count) modules!")
+                                .font(.caption)
+                                .foregroundStyle(SleepTheme.textSecondary)
+                        } else if let module = restrictedModule {
+                            Text("You've finished \"\(module.title)\".")
+                                .font(.caption)
+                                .foregroundStyle(SleepTheme.textSecondary)
+                        }
+
                         Button {
                             resetProgress()
                         } label: {
@@ -404,43 +442,40 @@ extension MainView {
     }
 
     func generateNewActivity() {
-        // Find the current module we should be working on
-        guard !modules.isEmpty else {
+        let pool = activeModules
+        guard !pool.isEmpty else {
             currentExercise = nil
             return
         }
-        
-        // Find the first incomplete module
+
+        // Find the first module that still has incomplete exercises matching
+        // the active settings.
         var foundModule = false
-        for (index, module) in modules.enumerated() {
+        for (index, module) in pool.enumerated() {
             if hasIncompleteExercises(in: module) {
                 currentModuleIndex = index
                 foundModule = true
                 break
             }
         }
-        
-        // If no incomplete modules found, we've completed everything
+
         if !foundModule {
-            currentModuleIndex = modules.count
+            currentModuleIndex = pool.count
             currentExercise = nil
             return
         }
-        
-        // Get the current module
-        guard currentModuleIndex < modules.count else {
+
+        guard currentModuleIndex < pool.count else {
             currentExercise = nil
             return
         }
-        
-        let currentModule = modules[currentModuleIndex]
-        
-        // Get incomplete exercises from current module, filtered by current game settings
+
+        let currentModule = pool[currentModuleIndex]
+
         let incompleteExercises = currentModule.exercises.filter {
             !isExerciseCompleted($0) && matchesGameSettings($0)
         }
-        
-        // Select a random incomplete exercise
+
         if let exercise = incompleteExercises.randomElement() {
             withAnimation {
                 scoreForActivity = nil
@@ -448,8 +483,6 @@ extension MainView {
                 childID = UUID()
             }
         } else {
-            // No incomplete exercises in current module, this shouldn't happen
-            // but handle it gracefully
             currentExercise = nil
         }
     }
@@ -469,13 +502,21 @@ extension MainView {
     
     // Computed property to get current module
     private var currentModule: QuizModule? {
-        guard currentModuleIndex < modules.count else { return nil }
-        return modules[currentModuleIndex]
+        let pool = activeModules
+        guard currentModuleIndex < pool.count else { return nil }
+        return pool[currentModuleIndex]
     }
     
-    // Reset progress to start over
+    // Reset progress to start over. In restricted-practice mode, only the
+    // exercises in the active set get reset so other modules aren't disturbed.
     private func resetProgress() {
-        for exercise in exercises {
+        let toReset: [QuizExercise]
+        if let restrictedModule {
+            toReset = restrictedModule.exercises
+        } else {
+            toReset = exercises
+        }
+        for exercise in toReset {
             exercise.correctAttempts = 0
             exercise.incorrectAttempts = 0
         }
