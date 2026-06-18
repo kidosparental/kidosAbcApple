@@ -37,10 +37,11 @@ struct SettingsView: View {
     @State private var generationMessage = ""
     @State private var selectedLanguageCode: String?
     @State private var selectedExerciseType: ExerciseType = .keyboard
-    @State private var showOnboarding = false
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage("gameDifficulty") private var gameDifficulty: String = PlayDifficulty.all.rawValue
     @AppStorage("hardModeUsesDrag") private var hardModeUsesDrag: Bool = false
+    @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
+    @FocusState private var pointsFieldFocused: Bool
 
     private var modulesByGroup: [(ModuleGroup, [QuizModule])] {
         let groups = Dictionary(grouping: quizModules) { module -> ModuleGroup in
@@ -92,24 +93,18 @@ struct SettingsView: View {
                 NavigationLink {
                     AppleScreenTimeSettings()
                 } label: {
-                    Text("Parental Controls")
+                    Text("Screen Time Controls")
                 }
+                .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
+
+                pointsPerCorrectAnswerRow
+
                 NavigationLink {
-                    TutorSettings()
+                    GeneralSettings()
                 } label: {
-                    Text("Tutor Settings")
+                    Text("General")
                 }
-                
-                Button {
-                    showOnboarding = true
-                } label: {
-                    HStack {
-                        Text("Run Onboarding Again")
-                        Spacer()
-                        Image(systemName: "arrow.clockwise")
-                            .foregroundStyle(.blue)
-                    }
-                }
+                .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
 
             } header: {
                 Text("Configuration")
@@ -152,6 +147,7 @@ struct SettingsView: View {
                         } label: {
                             moduleRow(module)
                         }
+                        .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
                     }
                     .onDelete { offsets in
                         deleteModules(in: modules, at: offsets)
@@ -173,6 +169,8 @@ struct SettingsView: View {
         .toolbar {
             EditButton()
         }
+        .background(ViewLifecycleObserver(onWillDisappear: { dismissKeyboard() }))
+        .onDisappear { dismissKeyboard() }
         .alert("Add Quiz Module", isPresented: $showAddModule) {
             TextField("Module Name", text: $newModuleName)
             Button("Cancel", role: .cancel) {
@@ -189,11 +187,63 @@ struct SettingsView: View {
         } message: {
             Text(generationMessage)
         }
-        .fullScreenCover(isPresented: $showOnboarding) {
-            OnboardingView()
-        }
     }
     
+    private func dismissKeyboard() {
+        pointsFieldFocused = false
+        UIApplication.shared.sendAction(
+            #selector(UIResponder.resignFirstResponder),
+            to: nil, from: nil, for: nil
+        )
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+            .forEach { $0.endEditing(true) }
+    }
+
+    private var pointsPerCorrectAnswerRow: some View {
+        HStack {
+            Text("Points per correct answer:")
+            Spacer()
+            TextField("", value: $pointsPerCorrectAnswer, format: .number)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+                .focused($pointsFieldFocused)
+                .fixedSize()
+                .foregroundStyle(.secondary)
+                .toolbar {
+                    if pointsFieldFocused {
+                        ToolbarItemGroup(placement: .keyboard) {
+                            Spacer()
+                            Button {
+                                pointsFieldFocused = false
+                            } label: {
+                                Text("Done").fontWeight(.semibold)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.blue)
+                        }
+                    }
+                }
+                .onChange(of: pointsFieldFocused) { _, isFocused in
+                    if isFocused {
+                        DispatchQueue.main.async {
+                            UIApplication.shared.sendAction(
+                                #selector(UIResponder.selectAll(_:)),
+                                to: nil, from: nil, for: nil
+                            )
+                        }
+                    }
+                }
+                .onChange(of: pointsPerCorrectAnswer) { _, newValue in
+                    let clamped = min(max(newValue, 0), 1000)
+                    if clamped != newValue { pointsPerCorrectAnswer = clamped }
+                }
+            Stepper("", value: $pointsPerCorrectAnswer, in: 0...1000)
+                .labelsHidden()
+        }
+    }
+
     @ViewBuilder
     private func moduleRow(_ module: QuizModule) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -344,6 +394,33 @@ struct SettingsView: View {
         }
         
         showGenerateAlert = true
+    }
+}
+
+// MARK: - View Lifecycle Observer
+/// Reports `viewWillDisappear` from UIKit. Fires earlier than SwiftUI's
+/// `.onDisappear` — before the navigation transition begins — so it can
+/// dismiss the keyboard before a child view is pushed.
+struct ViewLifecycleObserver: UIViewControllerRepresentable {
+    let onWillDisappear: () -> Void
+
+    func makeUIViewController(context: Context) -> Controller {
+        let vc = Controller()
+        vc.onWillDisappear = onWillDisappear
+        return vc
+    }
+
+    func updateUIViewController(_ uiViewController: Controller, context: Context) {
+        uiViewController.onWillDisappear = onWillDisappear
+    }
+
+    final class Controller: UIViewController {
+        var onWillDisappear: (() -> Void)?
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            onWillDisappear?()
+        }
     }
 }
 

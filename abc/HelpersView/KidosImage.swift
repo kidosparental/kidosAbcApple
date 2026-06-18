@@ -16,6 +16,8 @@ struct KidosImage: View {
     var speakerScale: CGFloat = 1.0
     @State private var imageData: Data?
     @State private var speechSynthesizer = AVSpeechSynthesizer()
+    @AppStorage("showPictureGlobal") private var showPictureGlobal: Bool = true
+    @AppStorage("showSpeakerGlobal") private var showSpeakerGlobal: Bool = true
 
     init(exercise: QuizExercise, questionFormat: QuestionFormat, speakerScale: CGFloat = 1.0) {
         self.exercise = exercise
@@ -27,37 +29,41 @@ struct KidosImage: View {
         exercise.questionAssetImg
     }
 
-    // Show speaker if explicitly enabled OR if we have a picture + answer to read aloud
+    // Show speaker if explicitly enabled OR if we have a picture + answer to read aloud.
+    // Globally gated by the user's Show Speaker Button setting.
     private var shouldShowSpeaker: Bool {
+        guard showSpeakerGlobal else { return false }
         if questionFormat.showSpeaker { return true }
         return exercise.questionAssetImg != nil && (exercise.answer?.isEmpty == false)
     }
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            Group {
-                if let data = imageData {
+            if showPictureGlobal {
+                Group {
+                    if let data = imageData {
 #if canImport(UIKit)
-                    Image(uiImage: UIImage(data: data)!)
-                        .resizable()
-                        .scaledToFit()
+                        Image(uiImage: UIImage(data: data)!)
+                            .resizable()
+                            .scaledToFit()
 #elseif canImport(AppKit)
-                    Image(nsImage: NSImage(data: data)!)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(minHeight: 300, maxHeight: 300)
+                        Image(nsImage: NSImage(data: data)!)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(minHeight: 300, maxHeight: 300)
 #endif
-                } else {
-                    Image(systemName: "photo")
-                        .resizable()
-                        .scaledToFit()
+                    } else {
+                        Image(systemName: "photo")
+                            .resizable()
+                            .scaledToFit()
+                    }
                 }
+                // Apply the rounded corners directly to the image content so the
+                // visible image always has rounded edges — even when the outer
+                // frame is larger than the image (letterboxed) and the parent's
+                // .clipShape only rounds the empty frame, not the picture itself.
+                .clipShape(RoundedRectangle(cornerRadius: 16))
             }
-            // Apply the rounded corners directly to the image content so the
-            // visible image always has rounded edges — even when the outer
-            // frame is larger than the image (letterboxed) and the parent's
-            // .clipShape only rounds the empty frame, not the picture itself.
-            .clipShape(RoundedRectangle(cornerRadius: 16))
 
             if shouldShowSpeaker {
                 SpeakerButton(action: speakWord, scale: speakerScale)
