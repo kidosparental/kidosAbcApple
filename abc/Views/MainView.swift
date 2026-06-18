@@ -99,9 +99,13 @@ struct MainView: View {
 
                     Spacer()
                     
-                    // 4. Bottom Control Bar (Next/Retry)
+                    // 4. Bottom Control Bar (Next/Retry). Hidden while the
+                    // success overlay is up so the dim doesn't reveal a second
+                    // (non-neon) green Next button behind the bright one.
                     controlBar
                         .padding(.bottom, 20)
+                        .opacity(showSuccess ? 0 : 1)
+                        .allowsHitTesting(!showSuccess)
                 }
 
                 // 5. Full-screen success overlay (covers HUD + control bar).
@@ -427,6 +431,15 @@ extension MainView {
                 let generator = UINotificationFeedbackGenerator()
                 generator.notificationOccurred(.success)
                 points += pointsPerCorrectAnswer
+
+                // Force every window to end editing so any keyboard from the
+                // typing activity is gone before the success overlay shows
+                // (the system keyboard renders in its own window above
+                // SwiftUI, so just dimming isn't enough).
+                UIApplication.shared.connectedScenes
+                    .compactMap { $0 as? UIWindowScene }
+                    .flatMap { $0.windows }
+                    .forEach { $0.endEditing(true) }
 
                 // Show full-screen success overlay. It stays up until the
                 // user taps its embedded "Next Exercise" button.

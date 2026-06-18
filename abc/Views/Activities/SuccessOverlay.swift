@@ -17,6 +17,17 @@ struct SuccessOverlay: View {
     @State private var dimProgress: Double = 0 // 0 = no dim, 1 = fully dim
     @State private var buttonGlow: Double = 0 // 0 = subtle, 1 = bright glow
 
+    /// Force every window in the active scenes to end editing. Used to keep
+    /// the typing keyboard from sneaking back up while the congrats screen is
+    /// showing — the system keyboard renders in its own window above SwiftUI,
+    /// so this is the only reliable way to push it down.
+    private func dismissAllKeyboards() {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+            .forEach { $0.endEditing(true) }
+    }
+
     var body: some View {
         ZStack {
             // Radial gradient: clear at the checkmark, fading to dark at the edges.
@@ -66,6 +77,15 @@ struct SuccessOverlay: View {
             .scaleEffect(scale)
             .opacity(contentOpacity)
         }
+        // Absorb taps across the whole screen so they don't pass through to
+        // the underlying typing area (whose tap gesture would otherwise
+        // re-focus the hidden TextField and re-summon the keyboard).
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            // Tap anywhere on the dim to forcibly close any lingering keyboard.
+            dismissAllKeyboards()
+        }
         .onAppear {
             withAnimation(.spring(response: 0.6, dampingFraction: 0.6)) {
                 scale = 1.0
@@ -74,6 +94,17 @@ struct SuccessOverlay: View {
             withAnimation(.easeOut(duration: 0.7)) {
                 dimProgress = 1.0
                 buttonGlow = 1.0
+            }
+            // Hammer the keyboard down at three moments: right away, after the
+            // overlay's appearance animation starts, and after SwiftUI has had
+            // a chance to re-evaluate @FocusState. This catches the cases
+            // where one of them gets preempted by SwiftUI's render cycle.
+            dismissAllKeyboards()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                dismissAllKeyboards()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                dismissAllKeyboards()
             }
         }
     }

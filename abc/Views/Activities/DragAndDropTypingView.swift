@@ -47,7 +47,10 @@ struct DragAndDropTypingView: View {
 
     // Adaptive letter sizing
     @State private var letterSize: CGFloat = 70
-    
+
+    // Shake animation for wrong-order attempts on the drop area
+    @State private var dropAreaShake: CGFloat = 0
+
     // Text-to-speech
     private let speechSynthesizer = AVSpeechSynthesizer()
 
@@ -206,7 +209,7 @@ struct DragAndDropTypingView: View {
                             value: [index: geo.frame(in: .named("GameArea"))]
                         )
                     })
-                    
+
                     // If there is a letter here, show it and make it draggable
                     if let letter = slots[index] {
                         DraggableLetterItem(
@@ -217,6 +220,10 @@ struct DragAndDropTypingView: View {
                             },
                             onDragEnd: { dragLocation, droppedLetter in
                                 handleDragEnd(letter: droppedLetter, location: dragLocation, originalSlotIndex: index)
+                            },
+                            onTap: { tappedLetter in
+                                // Tap on a placed letter returns it to the pool
+                                returnLetterToPool(letter: tappedLetter, fromSlotIndex: index)
                             }
                         )
                     }
@@ -231,8 +238,9 @@ struct DragAndDropTypingView: View {
                 .fill(Color(hex: "4E342E").opacity(0.6))
                 .shadow(color: .black.opacity(0.3), radius: 15, x: 0, y: 8)
         )
+        .offset(x: dropAreaShake)
     }
-    
+
     private var dragArea: some View {
         HStack(spacing: 12) {
             ForEach(allLetters) { letter in
@@ -245,6 +253,11 @@ struct DragAndDropTypingView: View {
                         },
                         onDragEnd: { dragLocation, droppedLetter in
                             handleDragEnd(letter: droppedLetter, location: dragLocation, originalSlotIndex: nil)
+                        },
+                        onTap: { tappedLetter in
+                            // Tap on a pool letter sends it to the leftmost
+                            // empty slot — same as a quick drag.
+                            placeInLeftmostEmptySlot(letter: tappedLetter)
                         }
                     )
                     .transition(.scale.combined(with: .opacity))
@@ -342,18 +355,82 @@ struct DragAndDropTypingView: View {
         checkAnswer()
     }
 
+    /// Tap-to-place: drop the letter into the first empty slot from the left.
+    private func placeInLeftmostEmptySlot(letter: DraggableLetter) {
+        guard let mainIndex = allLetters.firstIndex(where: { $0.id == letter.id }) else { return }
+        // Guard against rapid double-taps placing the same letter into multiple slots
+        // before SwiftUI re-renders to hide it from the pool.
+        guard !allLetters[mainIndex].isPlaced else { return }
+        guard let emptyIndex = slots.firstIndex(where: { $0 == nil }) else { return }
+
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
+            slots[emptyIndex] = allLetters[mainIndex]
+            allLetters[mainIndex].isPlaced = true
+        }
+
+        checkAnswer()
+    }
+
+    /// Tap-to-remove: pop a placed letter back into the pool.
+    private func returnLetterToPool(letter: DraggableLetter, fromSlotIndex slotIndex: Int) {
+        guard let mainIndex = allLetters.firstIndex(where: { $0.id == letter.id }) else { return }
+
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
+            slots[slotIndex] = nil
+            allLetters[mainIndex].isPlaced = false
+        }
+    }
+
     private func checkAnswer() {
         let currentWord = slots.compactMap { $0?.text }.joined()
-        
+
         guard currentWord.count == targetWord.count else {
             return
         }
 
         if currentWord == targetWord {
             finishCB(100)
+        } else {
+            handleWrongOrder()
         }
     }
-    
+
+    /// All slots filled but the word is wrong — shake the drop area, then
+    /// clear the slots and reshuffle the pool so the child can try again.
+    private func handleWrongOrder() {
+        UINotificationFeedbackGenerator().notificationOccurred(.error)
+
+        // Shake the drop area back and forth
+        withAnimation(.spring(response: 0.15, dampingFraction: 0.2)) {
+            dropAreaShake = 10
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            withAnimation(.spring(response: 0.15, dampingFraction: 0.2)) {
+                dropAreaShake = -10
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            withAnimation(.spring(response: 0.15, dampingFraction: 0.2)) {
+                dropAreaShake = 0
+            }
+        }
+
+        // After the shake, clear the slots and randomize the pool again.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            withAnimation(.easeOut(duration: 0.3)) {
+                slots = Array(repeating: nil, count: targetWord.count)
+                for i in allLetters.indices {
+                    allLetters[i].isPlaced = false
+                }
+                allLetters.shuffle()
+            }
+        }
+    }
+
 
 }
 
@@ -365,10 +442,14 @@ struct DraggableLetterItem: View {
     var letterSize: CGFloat = 70
     var onDragChanged: (CGPoint) -> Void
     var onDragEnd: (CGPoint, DraggableLetter) -> Void
+    /// Optional tap callback. Fires for short taps that don't trigger the
+    /// drag gesture (DragGesture's default minimumDistance is 10pt), so a
+    /// quick tap on a pool letter can send it to the leftmost empty slot.
+    var onTap: ((DraggableLetter) -> Void)? = nil
 
     @State private var offset: CGSize = .zero
     @State private var isDragging: Bool = false
-    
+
     private let dragScale: CGFloat = 1.15
 
     var body: some View {
@@ -378,6 +459,9 @@ struct DraggableLetterItem: View {
             .shadow(color: .black.opacity(isDragging ? 0.3 : 0.1), radius: isDragging ? 15 : 5, x: 0, y: isDragging ? 8 : 3)
             .zIndex(isDragging ? 1000 : 1)
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isDragging)
+            .onTapGesture {
+                onTap?(letter)
+            }
             .gesture(
                 DragGesture(coordinateSpace: .named("GameArea"))
                     .onChanged { value in
@@ -386,7 +470,7 @@ struct DraggableLetterItem: View {
                             let generator = UIImpactFeedbackGenerator(style: .light)
                             generator.impactOccurred()
                         }
-                        
+
                         // Set offset directly from translation
                         offset = value.translation
                         onDragChanged(value.location)

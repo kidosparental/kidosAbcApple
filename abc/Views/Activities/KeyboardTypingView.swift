@@ -33,6 +33,15 @@ struct KeyboardTypingView: View {
     // Manually-tracked keyboard height so we can shrink the layout to fit above it
     @State private var keyboardHeight: CGFloat = 0
 
+    /// Blocks the keyboard from coming up. Set whenever this view is no
+    /// longer the "active typing screen" — e.g. the success overlay is up
+    /// (`activityDidSucceed`) or the parent challenge / settings flow is
+    /// running (`protectedLinkOpened`). Cleared by `protectedLinkClosed`.
+    /// The success case is one-shot: once set it stays set for the rest of
+    /// this view's lifetime, because a fresh `KeyboardTypingView` is created
+    /// for the next exercise when the user taps Next.
+    @State private var keyboardPaused = false
+
     // MARK: - View Body
     var body: some View {
         GeometryReader { geo in
@@ -73,7 +82,47 @@ struct KeyboardTypingView: View {
                 // when the parent settings sheet is being presented).
                 isTextFieldFocused = false
             }
+            .onReceive(NotificationCenter.default.publisher(for: .protectedLinkOpened)) { _ in
+                // Settings was tapped. Pause keyboard so taps on the visible
+                // portion of the typing screen (the verification sheet only
+                // covers ~420pt) can't pop the QWERTY back up alongside the
+                // number pad.
+                keyboardPaused = true
+                isTextFieldFocused = false
+                dismissAllKeyboards()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .protectedLinkClosed)) { _ in
+                // Sheet was cancelled or the user navigated back from
+                // settings. Only un-pause if we weren't also paused by a
+                // success (the view is destroyed on Next, so success
+                // shouldn't have to coexist with this — but be defensive).
+                keyboardPaused = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    guard !keyboardPaused else { return }
+                    isTextFieldFocused = true
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .activityDidSucceed)) { _ in
+                // Correct answer. Pause permanently for this view's lifetime
+                // so taps anywhere on the success overlay (or pass-through
+                // events) can never bring the keyboard back. View is replaced
+                // when the user taps Next.
+                keyboardPaused = true
+                isTextFieldFocused = false
+                dismissAllKeyboards()
+            }
         }
+    }
+
+    /// Hammer the keyboard down at the UIKit level. SwiftUI's @FocusState
+    /// changes aren't always enough — the system keyboard lives in its own
+    /// window above SwiftUI, so we walk every window and ask each to end
+    /// editing.
+    private func dismissAllKeyboards() {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+            .forEach { $0.endEditing(true) }
     }
 
     private func updateKeyboardHeight(from note: Notification) {
@@ -284,10 +333,13 @@ struct KeyboardTypingView: View {
             )
             .contentShape(Rectangle())
             .onTapGesture {
+                // Don't refocus when keyboard is paused (success overlay up,
+                // or settings flow active).
+                guard !keyboardPaused else { return }
                 isTextFieldFocused = true
             }
-            
-            
+
+
             // Hidden text field for keyboard input
             // Keep small size (not 0x0) so it can properly receive focus
             TextField("", text: $typedText)
@@ -299,10 +351,14 @@ struct KeyboardTypingView: View {
                 .frame(width: 1, height: 1)
                 .opacity(0.001)
                 .accessibilityHidden(true)
+                // Hard-disable while paused so even programmatic focus
+                // attempts (from a stray render) can't open the keyboard.
+                .disabled(keyboardPaused)
         }
         .onAppear {
             // Auto-focus when view appears for better UX
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                guard !keyboardPaused else { return }
                 isTextFieldFocused = true
             }
         }
@@ -339,8 +395,12 @@ struct KeyboardTypingView: View {
 
     private func checkAnswer() {
         if typedText == targetWord {
-            // Remove keyboard focus on success
+            keyboardPaused = true
             isTextFieldFocused = false
+            dismissAllKeyboards()
+            // Tell any other view in the hierarchy that an activity just
+            // succeeded so they can drop their own keyboards.
+            NotificationCenter.default.post(name: .activityDidSucceed, object: nil)
             finishCB(100)
         } else {
             // Wrong answer - shake animation
