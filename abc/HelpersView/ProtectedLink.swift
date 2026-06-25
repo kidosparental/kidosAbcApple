@@ -84,7 +84,6 @@ private struct ParentChallengeSheet: View {
     @State private var a: Int = Int.random(in: 2...9)
     @State private var b: Int = Int.random(in: 2...9)
     @State private var showError = false
-    @FocusState private var isFieldFocused: Bool
 
     var body: some View {
         VStack(spacing: 28) {
@@ -97,13 +96,12 @@ private struct ParentChallengeSheet: View {
                     .multilineTextAlignment(.center)
             }
 
-            TextField("\(a) × \(b) = ?", text: $userAnswer)
-                .keyboardType(.numberPad)
-                .focused($isFieldFocused)
-                .textFieldStyle(.roundedBorder)
-                .multilineTextAlignment(.center)
-                .font(.title)
-                .padding(.horizontal)
+            AutoFocusedNumberField(
+                text: $userAnswer,
+                placeholder: "\(a) × \(b) = ?"
+            )
+            .frame(height: 44)
+            .padding(.horizontal)
 
             if showError {
                 Text("Try again")
@@ -134,41 +132,16 @@ private struct ParentChallengeSheet: View {
         }
         .padding(.vertical, 28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Tapping anywhere on the sheet (except the answer field & buttons)
-        // forces any *other* keyboard (e.g. a leftover QWERTY from the typing
-        // activity) to dismiss, then re-focuses the number pad.
-        .contentShape(Rectangle())
-        .onTapGesture {
-            dismissAllKeyboards()
-            isFieldFocused = true
-        }
         .onAppear {
-            // Refresh the problem each time the sheet opens
+            // Refresh the problem each time the sheet opens. The number pad
+            // is summoned by `AutoFocusedNumberField` the moment its UIKit
+            // text field is attached to a window, so it animates up
+            // alongside the sheet — no SwiftUI focus delay.
             a = Int.random(in: 2...9)
             b = Int.random(in: 2...9)
             userAnswer = ""
             showError = false
-            // Make extra sure no leftover keyboard from the previous screen is
-            // still up before our number pad takes over.
-            dismissAllKeyboards()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                dismissAllKeyboards()
-            }
-            // Slight delay so the sheet finishes animating before keyboard appears
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                isFieldFocused = true
-            }
         }
-    }
-
-    /// Walk every window in every active scene and ask it to end editing.
-    /// More reliable than `sendAction(resignFirstResponder)` for SwiftUI-
-    /// hosted text fields.
-    private func dismissAllKeyboards() {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap { $0.windows }
-            .forEach { $0.endEditing(true) }
     }
 
     private func submit() {
@@ -177,7 +150,54 @@ private struct ParentChallengeSheet: View {
         } else {
             showError = true
             userAnswer = ""
-            isFieldFocused = true
         }
+    }
+}
+
+/// A `UITextField`-backed number-pad field that becomes first responder the
+/// instant it lands in a window. Bypasses SwiftUI's `@FocusState` timing so
+/// the keyboard can rise in sync with the parent sheet's presentation
+/// animation instead of after it.
+private struct AutoFocusedNumberField: UIViewRepresentable {
+    @Binding var text: String
+    var placeholder: String
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = AutoFocusUITextField()
+        field.placeholder = placeholder
+        field.keyboardType = .numberPad
+        field.font = .preferredFont(forTextStyle: .title1)
+        field.textAlignment = .center
+        field.borderStyle = .roundedRect
+        field.delegate = context.coordinator
+        field.addTarget(
+            context.coordinator,
+            action: #selector(Coordinator.editingChanged(_:)),
+            for: .editingChanged
+        )
+        return field
+    }
+
+    func updateUIView(_ uiView: UITextField, context: Context) {
+        if uiView.text != text { uiView.text = text }
+        if uiView.placeholder != placeholder { uiView.placeholder = placeholder }
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: AutoFocusedNumberField
+        init(_ parent: AutoFocusedNumberField) { self.parent = parent }
+
+        @objc func editingChanged(_ textField: UITextField) {
+            parent.text = textField.text ?? ""
+        }
+    }
+}
+
+private final class AutoFocusUITextField: UITextField {
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { _ = becomeFirstResponder() }
     }
 }

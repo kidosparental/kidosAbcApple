@@ -33,17 +33,14 @@ struct MainView: View {
 
     private func matchesGameSettings(_ exercise: QuizExercise) -> Bool {
         // In restricted-practice mode, accept every exercise in the module
-        // regardless of the global difficulty/drag toggle so the user can
-        // actually run through the set they picked.
+        // regardless of the global difficulty so the user can actually run
+        // through the set they picked.
         if restrictedModule != nil { return true }
 
-        let type = exercise.questionFormat.exerciseTypeRaw
-        guard selectedDifficulty.includes(type) else { return false }
-        // In Hard mode, also respect the drag/type toggle
-        if selectedDifficulty == .hard {
-            return hardModeUsesDrag ? (type == .dragAndDrop) : (type == .keyboard)
-        }
-        return true
+        // Hard exercises (keyboard + drag-and-drop) share a single pool — the
+        // `hardModeUsesDrag` toggle only changes how they're *rendered* (see
+        // `activityStage`), not which exercises are eligible.
+        return selectedDifficulty.includes(exercise.questionFormat.exerciseTypeRaw)
     }
 
     @Query(sort: \QuizModule.order) private var modules: [QuizModule]
@@ -132,9 +129,6 @@ struct MainView: View {
                 }
             }
             .onChange(of: gameDifficulty) { _, _ in
-                generateNewActivity()
-            }
-            .onChange(of: hardModeUsesDrag) { _, _ in
                 generateNewActivity()
             }
             .sheet(isPresented: $showRewardSheet) {
@@ -265,13 +259,18 @@ extension MainView {
                 // Show the appropriate activity based on exercise type
                 Group {
                     switch exercise.questionFormat.exerciseTypeRaw {
-                    case .keyboard:
-                        KeyboardTypingView(exercise: exercise) { score in
-                            handleActivityCompletion(score: score)
-                        }
-                    case .dragAndDrop:
-                        DragAndDropTypingView(exercise: exercise) { score in
-                            handleActivityCompletion(score: score)
+                    case .keyboard, .dragAndDrop:
+                        // Hard exercises share one pool; the toggle picks
+                        // the input style at render time regardless of how
+                        // the exercise was stored.
+                        if hardModeUsesDrag {
+                            DragAndDropTypingView(exercise: exercise) { score in
+                                handleActivityCompletion(score: score)
+                            }
+                        } else {
+                            KeyboardTypingView(exercise: exercise) { score in
+                                handleActivityCompletion(score: score)
+                            }
                         }
                     case .audioToLetter:
                         AudioToLetterView(exercise: exercise) { score in

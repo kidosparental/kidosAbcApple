@@ -10,7 +10,28 @@ import Foundation
 // Common language codes for speech synthesis
 let supportedLanguages: [(code: String, name: String)] = [
     ("en-US", "English (US)"),
+    ("en-GB", "English (UK)"),
     ("lv-LV", "Latvian"),
+    ("es-ES", "Spanish (Spain)"),
+    ("es-MX", "Spanish (Mexico)"),
+    ("fr-FR", "French (France)"),
+    ("de-DE", "German"),
+    ("it-IT", "Italian"),
+    ("pt-BR", "Portuguese (Brazil)"),
+    ("pt-PT", "Portuguese (Portugal)"),
+    ("ru-RU", "Russian"),
+    ("ja-JP", "Japanese"),
+    ("zh-CN", "Chinese (Simplified)"),
+    ("zh-TW", "Chinese (Traditional)"),
+    ("ko-KR", "Korean"),
+    ("ar-SA", "Arabic"),
+    ("hi-IN", "Hindi"),
+    ("nl-NL", "Dutch"),
+    ("pl-PL", "Polish"),
+    ("sv-SE", "Swedish"),
+    ("da-DK", "Danish"),
+    ("no-NO", "Norwegian"),
+    ("fi-FI", "Finnish"),
 ]
 
 // MARK: - Models

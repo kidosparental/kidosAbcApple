@@ -37,10 +37,12 @@ struct SettingsView: View {
     @State private var generationMessage = ""
     @State private var selectedLanguageCode: String?
     @State private var selectedExerciseType: ExerciseType = .keyboard
+    @State private var groupPendingClear: ModuleGroup? = nil
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage("gameDifficulty") private var gameDifficulty: String = PlayDifficulty.all.rawValue
     @AppStorage("hardModeUsesDrag") private var hardModeUsesDrag: Bool = false
     @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
+    @AppStorage("selectedLanguageForGuessing") private var selectedLanguageForGuessing: String = "en-US"
     @FocusState private var pointsFieldFocused: Bool
 
     private var modulesByGroup: [(ModuleGroup, [QuizModule])] {
@@ -153,7 +155,19 @@ struct SettingsView: View {
                         deleteModules(in: modules, at: offsets)
                     }
                 } header: {
-                    Label(group.title, systemImage: group.icon)
+                    HStack {
+                        Label(group.title, systemImage: group.icon)
+                        Spacer()
+                        Button {
+                            groupPendingClear = group
+                        } label: {
+                            Text("Clear")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.red)
+                        }
+                        .buttonStyle(.borderless)
+                        .textCase(nil)
+                    }
                 }
             }
 
@@ -163,6 +177,26 @@ struct SettingsView: View {
                 } label: {
                     Label("Add Module", systemImage: "plus.circle.fill")
                 }
+
+                Button {
+                    generateDefaultModules(for: .easy)
+                } label: {
+                    Label("Add Default Easy Modules", systemImage: PlayDifficulty.easy.icon)
+                }
+
+                Button {
+                    generateDefaultModules(for: .medium)
+                } label: {
+                    Label("Add Default Medium Modules", systemImage: PlayDifficulty.medium.icon)
+                }
+
+                Button {
+                    generateDefaultModules(for: .hard)
+                } label: {
+                    Label("Add Default Hard Modules", systemImage: PlayDifficulty.hard.icon)
+                }
+            } footer: {
+                Text("Re-add the built-in curriculum for the current language. Modules and exercises that already exist are kept.")
             }
         }
         .navigationTitle("Settings")
@@ -186,6 +220,22 @@ struct SettingsView: View {
             Button("OK", role: .cancel) { }
         } message: {
             Text(generationMessage)
+        }
+        .confirmationDialog(
+            "Clear all modules in this group?",
+            isPresented: Binding(
+                get: { groupPendingClear != nil },
+                set: { if !$0 { groupPendingClear = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: groupPendingClear
+        ) { group in
+            Button("Clear \(group.title) Modules", role: .destructive) {
+                clearGroup(group)
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: { group in
+            Text("This removes every module listed under \(group.title), including custom ones. You can re-add the defaults afterwards.")
         }
     }
     
@@ -308,6 +358,23 @@ struct SettingsView: View {
         }
         reorderModules()
     }
+
+    /// Deletes every module that lives under the given header group (Easy /
+    /// Medium / Hard / Mixed) — covers defaults *and* anything custom the
+    /// user added under that difficulty. Cascade delete on `exercises`
+    /// removes their exercises too.
+    private func clearGroup(_ group: ModuleGroup) {
+        let toDelete = quizModules.filter { module in
+            let moduleGroup: ModuleGroup = module.isMixed
+                ? .mixed
+                : .difficulty(module.derivedDifficulty)
+            return moduleGroup == group
+        }
+        for module in toDelete {
+            modelContext.delete(module)
+        }
+        reorderModules()
+    }
     
     private func reorderModules() {
         for (index, module) in quizModules.enumerated() {
@@ -315,84 +382,145 @@ struct SettingsView: View {
         }
     }
     
-    private func generateSampleContent() {
-
-        // Get the language code, defaulting to English if none selected
-        let languageCode = selectedLanguageCode ?? "en-US"
-        
-        // Get the curriculum for the selected language
-        guard let curriculum = typingCurricula[languageCode] else {
-            generationMessage = "No curriculum available for selected language."
+    /// Adds the default curriculum modules for the given difficulty in the
+    /// user's currently-selected language. Existing modules with the same
+    /// title are reused; existing exercises with the same answer are skipped.
+    /// Hard exercises are stored as `.keyboard` — the runtime picks between
+    /// keyboard and drag-and-drop based on the `hardModeUsesDrag` toggle, so
+    /// only one stored variant is needed.
+    private func generateDefaultModules(for difficulty: PlayDifficulty) {
+        guard let curriculum = typingCurricula[selectedLanguageForGuessing] else {
+            generationMessage = "No default curriculum is available for the current language."
+            showGenerateAlert = true
             return
         }
-        
+
+        let titleSuffix: String
+        switch difficulty {
+        case .easy: titleSuffix = " — Easy"
+        case .medium: titleSuffix = " — Medium"
+        case .hard: titleSuffix = " — Hard"
+        case .all: titleSuffix = ""
+        }
+
+        let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map { String($0) }
+        let allAssets = Array(Set(curriculum.flatMap { $0.words.map { $0.asset } }))
+
         var addedModules = 0
         var addedExercises = 0
-        
+
         for level in curriculum {
-            // Check if module already exists
-            let existingModule = quizModules.first { 
-                $0.title == level.title 
-            }
-            
+            let title = level.title + titleSuffix
             let module: QuizModule
-            if let existing = existingModule {
+            if let existing = quizModules.first(where: { $0.title == title }) {
                 module = existing
+                if module.difficulty == nil {
+                    module.difficulty = difficulty.rawValue
+                }
             } else {
-                // Create new module
-                module = QuizModule(title: level.title, order: level.id - 1)
+                module = QuizModule(
+                    title: title,
+                    order: quizModules.count + addedModules,
+                    difficulty: difficulty.rawValue
+                )
                 modelContext.insert(module)
                 addedModules += 1
             }
-            
-            // Add exercises to module
-            for wordItem in level.words {
-                // Check if exercise already exists in this module
-                let exerciseExists = module.exercises.contains { 
-                    $0.answer == wordItem.display 
-                }
-                
-                if !exerciseExists {
-                    let questionFormat: QuestionFormat = QuestionFormat(
-                        showPicture: true,
-                        showSpeaker: true,
-                        exerciseTypeRaw: selectedExerciseType)
-                    
-                    let newExercise = QuizExercise(
-                        questionAssetImg: wordItem.asset,  // Use asset for image filename
-                        hint: "D O G",
-                        answer: wordItem.display,  // Use display for the answer text
-                        languageCode: selectedLanguageCode,
-                        questionFomat: questionFormat,
+
+            switch difficulty {
+            case .easy:
+                // Random letter audio → letter multiple-choice
+                for _ in 0..<level.words.count {
+                    let target = alphabet.randomElement() ?? "A"
+                    let distractors = alphabet.filter { $0 != target }.shuffled().prefix(3)
+                    let options = (Array(distractors) + [target]).shuffled()
+                    let exercise = QuizExercise(
+                        questionAssetImg: nil,
+                        hint: nil,
+                        answer: target,
+                        languageCode: selectedLanguageForGuessing,
+                        options: options,
+                        questionFomat: QuestionFormat(
+                            showPicture: false,
+                            showSpeaker: true,
+                            exerciseTypeRaw: .audioToLetter
+                        ),
                         module: module
                     )
-                    modelContext.insert(newExercise)
+                    modelContext.insert(exercise)
                     addedExercises += 1
                 }
+
+            case .medium:
+                // Word text → picture multiple-choice
+                for wordItem in level.words {
+                    let exists = module.exercises.contains {
+                        $0.answer == wordItem.display
+                            && $0.questionFormat.exerciseTypeRaw == .wordToPicture
+                    }
+                    if exists { continue }
+                    let distractors = allAssets.filter { $0 != wordItem.asset }.shuffled().prefix(3)
+                    let options = (Array(distractors) + [wordItem.asset]).shuffled()
+                    let exercise = QuizExercise(
+                        questionAssetImg: wordItem.asset,
+                        hint: nil,
+                        answer: wordItem.display,
+                        languageCode: selectedLanguageForGuessing,
+                        options: options,
+                        questionFomat: QuestionFormat(
+                            showPicture: false,
+                            showSpeaker: false,
+                            exerciseTypeRaw: .wordToPicture
+                        ),
+                        module: module
+                    )
+                    modelContext.insert(exercise)
+                    addedExercises += 1
+                }
+
+            case .hard:
+                // Spell-the-word. Stored as .keyboard; the activity stage
+                // renders drag-and-drop instead when `hardModeUsesDrag` is on.
+                for wordItem in level.words {
+                    let exists = module.exercises.contains {
+                        $0.answer == wordItem.display
+                            && PlayDifficulty.hard.includes($0.questionFormat.exerciseTypeRaw)
+                    }
+                    if exists { continue }
+                    let exercise = QuizExercise(
+                        questionAssetImg: wordItem.asset,
+                        hint: wordItem.display.uppercased().map { String($0) }.joined(separator: " "),
+                        answer: wordItem.display,
+                        languageCode: selectedLanguageForGuessing,
+                        questionFomat: QuestionFormat(
+                            showPicture: true,
+                            showSpeaker: true,
+                            exerciseTypeRaw: .keyboard
+                        ),
+                        module: module
+                    )
+                    modelContext.insert(exercise)
+                    addedExercises += 1
+                }
+
+            case .all:
+                break
             }
         }
-        
-        // Save the context
+
         do {
             try modelContext.save()
-            
-            var messages: [String] = []
-            if addedModules > 0 {
-                messages.append("\(addedModules) module(s)")
-            }
-            if addedExercises > 0 {
-                messages.append("\(addedExercises) exercise(s)")
-            }
-            
-            if !messages.isEmpty {
-                generationMessage = "Successfully added " + messages.joined(separator: " and ") + "!"
+            var parts: [String] = []
+            if addedModules > 0 { parts.append("\(addedModules) module(s)") }
+            if addedExercises > 0 { parts.append("\(addedExercises) exercise(s)") }
+            if parts.isEmpty {
+                generationMessage = "All default \(difficulty.title.lowercased()) content already exists."
             } else {
-                generationMessage = "All content already exists.\n\(quizModules.count) modules with \(exercises.count) exercises total."
+                generationMessage = "Added " + parts.joined(separator: " and ") + "."
             }
         } catch {
             generationMessage = "Error saving content: \(error.localizedDescription)"
         }
-        
         showGenerateAlert = true
     }
 }
