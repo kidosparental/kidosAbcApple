@@ -16,13 +16,19 @@ class QuizModule {
     // Raw value of PlayDifficulty (.easy, .medium, .hard, or nil for legacy/mixed modules)
     var difficulty: String?
 
+    /// True for modules the user created themselves via "Add Module". These are
+    /// grouped under their own "Custom Modules" section in Settings, kept apart
+    /// from the built-in difficulty groups.
+    var isCustom: Bool = false
+
     @Relationship(deleteRule: .cascade, inverse: \QuizExercise.module)
     var exercises: [QuizExercise] = []
 
-    init(title: String, order: Int = 0, difficulty: String? = nil) {
+    init(title: String, order: Int = 0, difficulty: String? = nil, isCustom: Bool = false) {
         self.title = title
         self.order = order
         self.difficulty = difficulty
+        self.isCustom = isCustom
     }
 
     var playDifficulty: PlayDifficulty? {

@@ -284,8 +284,11 @@ struct AddExerciseView: View {
                 }
                 
                 Section {
-                    TextField("Answer", text: $answer, axis: .vertical)
-                        .lineLimit(3...6)
+                    TextField("Answer", text: $answer)
+                        .submitLabel(.done)
+                        .onSubmit {
+                            if canAddExercise { addExercise() }
+                        }
                 } header: {
                     Text("Answer")
                 }
@@ -316,16 +319,15 @@ struct AddExerciseView: View {
     private var assetSourceView: some View {
         TextField("Asset Name", text: $assetName)
             .autocorrectionDisabled()
-        
-        if !assetName.isEmpty {
-            Image(assetName)
-                .resizable()
-                .scaledToFit()
-                .frame(maxHeight: 200)
-                .cornerRadius(8)
-        }
+            .textInputAutocapitalization(.never)
+            .submitLabel(.done)
+            .onSubmit {
+                if canAddExercise { addExercise() }
+            }
+
+        AssetImagePreview(assetName: assetName)
     }
-    
+
     @ViewBuilder
     private var cameraSourceView: some View {
         if let image = capturedImage {
@@ -373,34 +375,35 @@ struct AddExerciseView: View {
     private var canAddExercise: Bool {
         switch imageSource {
         case .asset:
-            return !assetName.isEmpty
+            return !assetName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .camera:
             return capturedImage != nil
         case .library:
             return selectedLibraryImage != nil
         }
     }
-    
+
     private func addExercise() {
         let imagePath: String?
-        
+
         switch imageSource {
         case .asset:
-            imagePath = assetName
-            
+            imagePath = assetName.trimmingCharacters(in: .whitespacesAndNewlines)
+
         case .camera:
             imagePath = saveImageToDocuments(capturedImage, prefix: "camera")
-            
+
         case .library:
             imagePath = saveImageToDocuments(selectedLibraryImage, prefix: "library")
         }
-        
+
         let questionFormat = QuestionFormat(showPicture: true, showSpeaker: true, exerciseTypeRaw: exerciseType)
-        
+
+        let trimmedAnswer = answer.trimmingCharacters(in: .whitespacesAndNewlines)
         let exercise = QuizExercise(
             questionAssetImg: imagePath,
             hint: nil, //TODO: must be able to add hint
-            answer: answer.isEmpty ? nil : answer,
+            answer: trimmedAnswer.isEmpty ? nil : trimmedAnswer,
             questionFomat: questionFormat,
             module: module
         )
@@ -523,8 +526,11 @@ struct EditExerciseView: View {
                 }
                 
                 Section {
-                    TextField("Answer", text: $answer, axis: .vertical)
-                        .lineLimit(3...6)
+                    TextField("Answer", text: $answer)
+                        .submitLabel(.done)
+                        .onSubmit {
+                            saveChanges()
+                        }
                 } header: {
                     Text("Answer")
                 }
@@ -554,17 +560,16 @@ struct EditExerciseView: View {
     private var assetSourceView: some View {
         TextField("Asset Name", text: $assetName)
             .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .submitLabel(.done)
+            .onSubmit {
+                saveChanges()
+            }
             .onChange(of: assetName) { _, _ in
                 hasChangedImage = true
             }
-        
-        if !assetName.isEmpty {
-            Image(assetName)
-                .resizable()
-                .scaledToFit()
-                .frame(maxHeight: 200)
-                .cornerRadius(8)
-        }
+
+        AssetImagePreview(assetName: assetName)
     }
     
     @ViewBuilder
@@ -614,11 +619,12 @@ struct EditExerciseView: View {
     
     private func saveChanges() {
         // Update answer
-        exercise.answer = answer.isEmpty ? nil : answer
-        
+        let trimmedAnswer = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        exercise.answer = trimmedAnswer.isEmpty ? nil : trimmedAnswer
+
         // Update exercise type
         exercise.questionFormat.exerciseTypeRaw = exerciseType
-        
+
         // Update image if changed
         if hasChangedImage {
             // Delete old image file if it exists
@@ -626,14 +632,15 @@ struct EditExerciseView: View {
                !isAssetCatalogImage(oldPath) {
                 deleteImageFromDocuments(oldPath)
             }
-            
+
             // Save new image
             let imagePath: String?
-            
+
             switch imageSource {
             case .asset:
-                imagePath = assetName.isEmpty ? nil : assetName
-                
+                let trimmedAsset = assetName.trimmingCharacters(in: .whitespacesAndNewlines)
+                imagePath = trimmedAsset.isEmpty ? nil : trimmedAsset
+
             case .camera:
                 imagePath = saveImageToDocuments(capturedImage, prefix: "camera")
                 
@@ -693,6 +700,48 @@ struct EditExerciseView: View {
         }
         
         return nil
+    }
+}
+
+// MARK: - Asset Image Preview
+/// Previews an image from the app's bundled asset catalog by name.
+///
+/// The asset-catalog source does NOT generate an image — it only displays one
+/// that already ships inside `Assets.xcassets` (e.g. "cat", "dog", "apple").
+/// If the trimmed name doesn't match a bundled asset exactly (names are
+/// case-sensitive), we show a clear "not found" hint instead of rendering
+/// nothing, so it's obvious the name needs to match an existing asset.
+struct AssetImagePreview: View {
+    let assetName: String
+
+    private var trimmedName: String {
+        assetName.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        if trimmedName.isEmpty {
+            EmptyView()
+        } else if UIImage(named: trimmedName) != nil {
+            Image(trimmedName)
+                .resizable()
+                .scaledToFit()
+                .frame(maxHeight: 200)
+                .cornerRadius(8)
+        } else {
+            HStack(spacing: 12) {
+                Image(systemName: "questionmark.square.dashed")
+                    .font(.title2)
+                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("No bundled image named “\(trimmedName)”")
+                        .font(.subheadline)
+                    Text("Asset names must match a built-in image exactly. Use Camera or Photo Library for your own pictures.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 4)
+        }
     }
 }
 

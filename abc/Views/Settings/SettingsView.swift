@@ -11,11 +11,13 @@ import SwiftData
 enum ModuleGroup: Hashable {
     case difficulty(PlayDifficulty)
     case mixed
+    case custom
 
     var title: String {
         switch self {
         case .difficulty(let d): return d.title
         case .mixed: return "Mixed Practice"
+        case .custom: return "Custom Modules"
         }
     }
 
@@ -23,6 +25,7 @@ enum ModuleGroup: Hashable {
         switch self {
         case .difficulty(let d): return d.icon
         case .mixed: return "rectangle.3.group.fill"
+        case .custom: return "wand.and.stars"
         }
     }
 }
@@ -47,13 +50,15 @@ struct SettingsView: View {
 
     private var modulesByGroup: [(ModuleGroup, [QuizModule])] {
         let groups = Dictionary(grouping: quizModules) { module -> ModuleGroup in
-            module.isMixed ? .mixed : .difficulty(module.derivedDifficulty)
+            if module.isCustom { return .custom }
+            return module.isMixed ? .mixed : .difficulty(module.derivedDifficulty)
         }
         let order: [ModuleGroup] = [
             .difficulty(.easy),
             .difficulty(.medium),
             .difficulty(.hard),
-            .mixed
+            .mixed,
+            .custom
         ]
         return order.compactMap { group in
             guard let modules = groups[group], !modules.isEmpty else { return nil }
@@ -345,9 +350,10 @@ struct SettingsView: View {
     }
 
     private func addModule() {
-        guard !newModuleName.isEmpty else { return }
+        let trimmedName = newModuleName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty else { return }
 
-        let newModule = QuizModule(title: newModuleName, order: quizModules.count)
+        let newModule = QuizModule(title: trimmedName, order: quizModules.count, isCustom: true)
         modelContext.insert(newModule)
         newModuleName = ""
     }
@@ -365,9 +371,12 @@ struct SettingsView: View {
     /// removes their exercises too.
     private func clearGroup(_ group: ModuleGroup) {
         let toDelete = quizModules.filter { module in
-            let moduleGroup: ModuleGroup = module.isMixed
-                ? .mixed
-                : .difficulty(module.derivedDifficulty)
+            let moduleGroup: ModuleGroup
+            if module.isCustom {
+                moduleGroup = .custom
+            } else {
+                moduleGroup = module.isMixed ? .mixed : .difficulty(module.derivedDifficulty)
+            }
             return moduleGroup == group
         }
         for module in toDelete {
