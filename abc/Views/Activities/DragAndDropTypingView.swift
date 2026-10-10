@@ -81,9 +81,9 @@ struct DragAndDropTypingView: View {
                     portraitLayout(size: geo.size)
                 }
             }
-            // Floating assist controls — overlaid so they never consume layout
-            // space from the image/slots.
-            .overlay(alignment: .topTrailing) { hintButton }
+            // Teaching banner overlaid so it never consumes layout space from
+            // the image/slots. (The hint button lives in MainView's HUD so it
+            // lines up with the settings gear; it reaches us via notification.)
             .overlay(alignment: .top) { teachingBanner }
             .coordinateSpace(name: "GameArea")
             .onPreferenceChange(DropZonePreferenceKey.self) { preferences in
@@ -98,6 +98,15 @@ struct DragAndDropTypingView: View {
             }
             .onChange(of: verticalSizeClass) { oldValue, newValue in
                 calculateLetterSize(for: geo.size)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .hintRequested)) { _ in
+                // The HUD's lightbulb was tapped.
+                guard !isTeaching else { return }
+                if revealedHints >= targetWord.count {
+                    revealNextHint()
+                } else {
+                    showHintConfirm = true
+                }
             }
         }
     }
@@ -281,33 +290,7 @@ struct DragAndDropTypingView: View {
       }
     }
 
-    // MARK: - Floating Assist Controls (Hint button + teaching banner)
-
-    /// Compact lightbulb button floating in the top-right of the play area —
-    /// same visual language as the settings gear in the HUD.
-    @ViewBuilder
-    private var hintButton: some View {
-        if !isTeaching {
-            Button {
-                if revealedHints >= targetWord.count {
-                    revealNextHint()
-                } else {
-                    showHintConfirm = true
-                }
-            } label: {
-                Image(systemName: "lightbulb.fill")
-                    .font(.title2)
-                    .foregroundStyle(.yellow)
-                    .padding(10)
-                    .background(.ultraThinMaterial)
-                    .clipShape(Circle())
-                    .shadow(radius: 5)
-            }
-            .buttonStyle(.plain)
-            .padding(.trailing, 16)
-            .padding(.top, 8)
-        }
-    }
+    // MARK: - Floating Assist Controls (Teaching banner)
 
     @ViewBuilder
     private var teachingBanner: some View {
@@ -390,6 +373,8 @@ struct DragAndDropTypingView: View {
     private func enterTeachingMode() {
         guard !isTeaching else { return }
         isTeaching = true
+        // Let the HUD hide its hint button for the rest of this word.
+        NotificationCenter.default.post(name: .teachingDidStart, object: nil)
         revealedHints = targetWord.count
         // Teaching reveals the whole word, so this word earns the floor amount.
         hintPresses = max(hintPresses, Int.bitWidth)

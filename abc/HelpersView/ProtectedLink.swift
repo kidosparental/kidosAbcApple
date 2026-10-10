@@ -18,6 +18,17 @@ extension Notification.Name {
     /// through to the typing area's tap-to-focus gesture and re-summon the
     /// keyboard.
     static let activityDidSucceed = Notification.Name("activityDidSucceed")
+
+    /// Posted by the HUD's hint (lightbulb) button in MainView. The active
+    /// typing activity responds by offering/revealing the next hint. The
+    /// button lives in the HUD so it lines up with the settings gear, but the
+    /// hint state belongs to the activity views.
+    static let hintRequested = Notification.Name("hintRequested")
+
+    /// Posted by a typing activity when guided teaching takes over, so the
+    /// HUD can hide the hint button (the whole word is ghosted during
+    /// teaching, so hints are meaningless).
+    static let teachingDidStart = Notification.Name("teachingDidStart")
 }
 
 struct ProtectedLink<Label: View, Destination: View>: View {

@@ -65,6 +65,9 @@ struct MainView: View {
     /// Shows a brief "turn up the volume" banner when the device volume is
     /// too low to hear the word audio.
     @State private var showVolumeWarning: Bool = false
+    /// True while the current typing activity is in guided teaching mode —
+    /// hides the HUD hint button (the whole word is already ghosted then).
+    @State private var isTeachingActive: Bool = false
     
     var body: some View {
         NavigationStack {
@@ -143,6 +146,11 @@ struct MainView: View {
             }
             .onChange(of: gameDifficulty) { _, _ in
                 generateNewActivity()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .teachingDidStart)) { _ in
+                withAnimation(.easeOut(duration: 0.25)) {
+                    isTeachingActive = true
+                }
             }
             .sheet(isPresented: $showRewardSheet) {
                 RewardView()
@@ -240,33 +248,59 @@ extension MainView {
             }
             
             Spacer()
-            
-            // Right side: either a close button (restricted practice mode) or
-            // the protected settings gear.
-            if let onClose {
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(.title2)
-                        .foregroundStyle(SleepTheme.textSecondary)
-                        .padding(10)
-                        .background(.ultraThinMaterial)
-                        .clipShape(Circle())
+
+            // Right side: hint bulb (typing activities only) sitting in line
+            // with either the close button (restricted practice mode) or the
+            // protected settings gear.
+            HStack(spacing: 10) {
+                if hintAvailable {
+                    Button {
+                        NotificationCenter.default.post(name: .hintRequested, object: nil)
+                    } label: {
+                        Image(systemName: "lightbulb.fill")
+                            .font(.title2)
+                            .foregroundStyle(.yellow)
+                            .padding(10)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                    }
                 }
-            } else {
-                ProtectedLink {
-                    Image(systemName: "gearshape.fill")
-                        .font(.title2)
-                        .foregroundStyle(SleepTheme.textSecondary)
-                        .padding(10)
-                        .background(.ultraThinMaterial)
-                        .clipShape(Circle())
-                } destination: {
-                    SettingsView()
+
+                if let onClose {
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                            .font(.title2)
+                            .foregroundStyle(SleepTheme.textSecondary)
+                            .padding(10)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                    }
+                } else {
+                    ProtectedLink {
+                        Image(systemName: "gearshape.fill")
+                            .font(.title2)
+                            .foregroundStyle(SleepTheme.textSecondary)
+                            .padding(10)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                    } destination: {
+                        SettingsView()
+                    }
                 }
             }
         }
         .padding(.horizontal)
         .padding(.top)
+    }
+
+    /// The HUD hint bulb only applies to the two typing activities, and goes
+    /// away while the success overlay is up or guided teaching has taken over.
+    private var hintAvailable: Bool {
+        guard let exercise = currentExercise, !showSuccess, !isTeachingActive else { return false }
+        switch exercise.questionFormat.exerciseTypeRaw {
+        case .keyboard, .dragAndDrop: return true
+        default: return false
+        }
     }
     
     // The Center Area
@@ -383,6 +417,7 @@ extension MainView {
                             // Just reset the ID, don't change the word
                             childID = UUID()
                             scoreForActivity = nil
+                            isTeachingActive = false
                         }
                     } else {
                         // NEXT Button
@@ -548,6 +583,7 @@ extension MainView {
                 scoreForActivity = nil
                 currentExercise = exercise
                 childID = UUID()
+                isTeachingActive = false
             }
         } else {
             currentExercise = nil

@@ -108,9 +108,9 @@ struct KeyboardTypingView: View {
                     portraitLayout(size: geo.size)
                 }
             }
-            // Floating assist controls — overlaid so they never consume layout
-            // space from the image/slots.
-            .overlay(alignment: .topTrailing) { hintButton }
+            // Teaching banner overlaid so it never consumes layout space from
+            // the image/slots. (The hint button lives in MainView's HUD so it
+            // lines up with the settings gear; it reaches us via notification.)
             .overlay(alignment: .top) { teachingBanner }
             .onAppear {
                 setupGame()
@@ -159,6 +159,15 @@ struct KeyboardTypingView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                     guard !keyboardPaused else { return }
                     isTextFieldFocused = true
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .hintRequested)) { _ in
+                // The HUD's lightbulb was tapped.
+                guard !isTeaching, !keyboardPaused else { return }
+                if revealedHints >= targetWord.count {
+                    revealNextHint()
+                } else {
+                    showHintConfirm = true
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: .activityDidSucceed)) { _ in
@@ -285,8 +294,10 @@ struct KeyboardTypingView: View {
         if keyboardUp {
             // Cap so the slots are always visible on small phones, but enforce
             // a minimum so the image doesn't vanish when vertical space is
-            // very tight (e.g. iPhone landscape with the keyboard up).
-            return max(100, min(remaining, 170))
+            // very tight (e.g. iPhone landscape with the keyboard up). The cap
+            // is generous so the image card fills out toward the same width
+            // as the letter-slot container below it.
+            return max(100, min(remaining, 210))
         } else {
             return min(remaining, 200)
         }
@@ -410,6 +421,14 @@ struct KeyboardTypingView: View {
                 .disableAutocorrection(true)
                 .autocorrectionDisabled(true)
                 .keyboardType(.asciiCapable)
+                .onSubmit {
+                    // The return key would otherwise resign the keyboard, and
+                    // the resulting hide → auto-refocus → show cycle makes the
+                    // keyboard bounce up and down. Re-assert focus right away
+                    // so return is simply a no-op.
+                    guard !keyboardPaused else { return }
+                    isTextFieldFocused = true
+                }
                 .focused($isTextFieldFocused)
                 .frame(width: 1, height: 1)
                 .opacity(0.001)
@@ -437,35 +456,7 @@ struct KeyboardTypingView: View {
         }
     }
 
-    // MARK: - Floating Assist Controls (Hint button + teaching banner)
-
-    /// Compact lightbulb button floating in the top-right of the play area —
-    /// same visual language as the settings gear in the HUD.
-    @ViewBuilder
-    private var hintButton: some View {
-        if !isTeaching {
-            Button {
-                // No cost once the whole word is already revealed.
-                if revealedHints >= targetWord.count {
-                    revealNextHint()
-                } else {
-                    showHintConfirm = true
-                }
-            } label: {
-                Image(systemName: "lightbulb.fill")
-                    .font(.title2)
-                    .foregroundStyle(.yellow)
-                    .padding(10)
-                    .background(.ultraThinMaterial)
-                    .clipShape(Circle())
-                    .shadow(radius: 5)
-            }
-            .buttonStyle(.plain)
-            .disabled(keyboardPaused)
-            .padding(.trailing, 16)
-            .padding(.top, 8)
-        }
-    }
+    // MARK: - Floating Assist Controls (Teaching banner)
 
     @ViewBuilder
     private var teachingBanner: some View {
@@ -541,6 +532,8 @@ struct KeyboardTypingView: View {
     private func enterTeachingMode() {
         guard !isTeaching else { return }
         isTeaching = true
+        // Let the HUD hide its hint button for the rest of this word.
+        NotificationCenter.default.post(name: .teachingDidStart, object: nil)
         inputLocked = false
         typedText = ""
         // Teaching reveals the whole word, so this word earns the floor amount.
