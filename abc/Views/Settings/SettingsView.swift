@@ -43,7 +43,11 @@ struct SettingsView: View {
     @State private var groupPendingClear: ModuleGroup? = nil
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage("gameDifficulty") private var gameDifficulty: String = PlayDifficulty.all.rawValue
-    @AppStorage("hardModeUsesDrag") private var hardModeUsesDrag: Bool = false
+    @AppStorage("spellingInput") private var spellingInputRaw: String = SpellingInput.migratedDefault
+
+    private var spellingInput: SpellingInput {
+        SpellingInput(rawValue: spellingInputRaw) ?? .keyboard
+    }
     @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
     @AppStorage("selectedLanguageForGuessing") private var selectedLanguageForGuessing: String = "en-US"
     @FocusState private var pointsFieldFocused: Bool
@@ -127,14 +131,19 @@ struct SettingsView: View {
                     Text("Game Difficulty")
                 }
 
-                Toggle(isOn: $hardModeUsesDrag) {
+                Picker(selection: $spellingInputRaw) {
+                    ForEach(SpellingInput.allCases) { input in
+                        Label(input.title, systemImage: input.icon)
+                            .tag(input.rawValue)
+                    }
+                } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: hardModeUsesDrag ? ExerciseType.dragAndDrop.icon : ExerciseType.keyboard.icon)
+                        Image(systemName: spellingInput.icon)
                             .foregroundStyle(.orange)
                             .frame(width: 24)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(hardModeUsesDrag ? "Spelling: Drag & Drop" : "Spelling: Keyboard")
-                            Text(hardModeUsesDrag ? "Easier — drag the letters into place" : "Harder — type on the full keyboard")
+                            Text("Spelling Input")
+                            Text(spellingInput.caption)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -143,7 +152,7 @@ struct SettingsView: View {
             } header: {
                 Text("Game Type")
             } footer: {
-                Text("Easy = listen & pick a letter. Medium = pick the matching picture. Hard = spell the word, by dragging letters (easier) or typing on the keyboard (harder).")
+                Text("Easy = listen & pick a letter. Medium = pick the matching picture. Hard = spell the word with the chosen input — drag & drop (easier), keyboard (harder), or a mix of both.")
             }
 
             ForEach(modulesByGroup, id: \.0) { group, modules in
@@ -395,7 +404,7 @@ struct SettingsView: View {
     /// user's currently-selected language. Existing modules with the same
     /// title are reused; existing exercises with the same answer are skipped.
     /// Hard exercises are stored as `.keyboard` — the runtime picks between
-    /// keyboard and drag-and-drop based on the `hardModeUsesDrag` toggle, so
+    /// keyboard and drag-and-drop based on the Spelling Input setting, so
     /// only one stored variant is needed.
     private func generateDefaultModules(for difficulty: PlayDifficulty) {
         guard let curriculum = typingCurricula[selectedLanguageForGuessing] else {
@@ -489,7 +498,7 @@ struct SettingsView: View {
 
             case .hard:
                 // Spell-the-word. Stored as .keyboard; the activity stage
-                // renders drag-and-drop instead when `hardModeUsesDrag` is on.
+                // renders it per the Spelling Input setting at play time.
                 for wordItem in level.words {
                     let exists = module.exercises.contains {
                         $0.answer == wordItem.display

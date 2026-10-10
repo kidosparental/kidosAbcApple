@@ -18,7 +18,7 @@ struct MainView: View {
     @AppStorage("points") private var points: Int = 0
     @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
     @AppStorage("gameDifficulty") private var gameDifficulty: String = PlayDifficulty.all.rawValue
-    @AppStorage("hardModeUsesDrag") private var hardModeUsesDrag: Bool = false
+    @AppStorage("spellingInput") private var spellingInputRaw: String = SpellingInput.migratedDefault
 
     /// When set, the activity loop only picks exercises from this module and
     /// ignores the global difficulty/drag-mode settings. Used by the
@@ -39,7 +39,7 @@ struct MainView: View {
         if restrictedModule != nil { return true }
 
         // Hard exercises (keyboard + drag-and-drop) share a single pool — the
-        // `hardModeUsesDrag` toggle only changes how they're *rendered* (see
+        // spelling-input setting only changes how they're *rendered* (see
         // `activityStage`), not which exercises are eligible.
         return selectedDifficulty.includes(exercise.questionFormat.exerciseTypeRaw)
     }
@@ -68,6 +68,22 @@ struct MainView: View {
     /// True while the current typing activity is in guided teaching mode —
     /// hides the HUD hint button (the whole word is already ghosted then).
     @State private var isTeachingActive: Bool = false
+    /// Mix mode's coin flip for the current word — re-rolled per new exercise
+    /// (but kept on "Try Again" so the retry uses the same input style).
+    @State private var mixUsesDrag: Bool = false
+
+    private var spellingInput: SpellingInput {
+        SpellingInput(rawValue: spellingInputRaw) ?? .keyboard
+    }
+
+    /// Whether the current hard exercise renders as drag & drop or keyboard.
+    private var useDragForCurrentExercise: Bool {
+        switch spellingInput {
+        case .dragAndDrop: return true
+        case .keyboard: return false
+        case .mix: return mixUsesDrag
+        }
+    }
     
     var body: some View {
         NavigationStack {
@@ -136,6 +152,12 @@ struct MainView: View {
                     .transition(.opacity)
                 }
             }
+            // Don't let the keyboard's safe area compress this layout: the
+            // typing activity reserves exactly the keyboard's overlap itself.
+            // Without this, the whole VStack (including the invisible control
+            // bar placeholder) gets shoved above the keyboard, wasting ~100pt
+            // and shrinking the exercise image.
+            .ignoresSafeArea(.keyboard)
             .onAppear {
                 // Only generate if we haven't already (preserves state on tab switch)
                 if currentExercise == nil {
@@ -325,10 +347,10 @@ extension MainView {
                 Group {
                     switch exercise.questionFormat.exerciseTypeRaw {
                     case .keyboard, .dragAndDrop:
-                        // Hard exercises share one pool; the toggle picks
-                        // the input style at render time regardless of how
-                        // the exercise was stored.
-                        if hardModeUsesDrag {
+                        // Hard exercises share one pool; the spelling-input
+                        // setting picks the input style at render time
+                        // regardless of how the exercise was stored.
+                        if useDragForCurrentExercise {
                             DragAndDropTypingView(exercise: exercise) { score in
                                 handleActivityCompletion(score: score)
                             }
@@ -598,6 +620,7 @@ extension MainView {
                 currentExercise = exercise
                 childID = UUID()
                 isTeachingActive = false
+                mixUsesDrag = Bool.random()
             }
         } else {
             currentExercise = nil

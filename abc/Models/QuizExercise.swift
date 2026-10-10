@@ -64,6 +64,49 @@ enum ExerciseType: String, Codable, CaseIterable {
     }
 }
 
+/// Parent-chosen input method for the hard (spelling) exercises. Replaces the
+/// old `hardModeUsesDrag` toggle so new input systems can be added later.
+enum SpellingInput: String, CaseIterable, Identifiable {
+    case dragAndDrop
+    case keyboard
+    /// Picks drag & drop or keyboard at random for each new word.
+    case mix
+
+    var id: String { rawValue }
+
+    /// Default for the `spellingInput` AppStorage key — carries over the old
+    /// `hardModeUsesDrag` toggle for users who had set it.
+    static var migratedDefault: String {
+        UserDefaults.standard.bool(forKey: "hardModeUsesDrag")
+            ? SpellingInput.dragAndDrop.rawValue
+            : SpellingInput.keyboard.rawValue
+    }
+
+    var title: String {
+        switch self {
+        case .dragAndDrop: return "Drag & Drop"
+        case .keyboard: return "Keyboard"
+        case .mix: return "Mix"
+        }
+    }
+
+    var caption: String {
+        switch self {
+        case .dragAndDrop: return "Easier — drag the letters into place"
+        case .keyboard: return "Harder — type on the full keyboard"
+        case .mix: return "A random one of the two for each word"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .dragAndDrop: return ExerciseType.dragAndDrop.icon
+        case .keyboard: return ExerciseType.keyboard.icon
+        case .mix: return "shuffle"
+        }
+    }
+}
+
 @Model
 final class QuizExercise {
     var questionFormat: QuestionFormat
