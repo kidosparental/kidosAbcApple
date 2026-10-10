@@ -133,8 +133,8 @@ struct SettingsView: View {
                             .foregroundStyle(.orange)
                             .frame(width: 24)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(hardModeUsesDrag ? "Hard Mode: Drag & Drop" : "Hard Mode: Keyboard Typing")
-                            Text(hardModeUsesDrag ? "Drag letters into place" : "Type with the keyboard")
+                            Text(hardModeUsesDrag ? "Spelling: Drag & Drop" : "Spelling: Keyboard")
+                            Text(hardModeUsesDrag ? "Easier — drag the letters into place" : "Harder — type on the full keyboard")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -143,7 +143,7 @@ struct SettingsView: View {
             } header: {
                 Text("Game Type")
             } footer: {
-                Text("Easy = listen & pick a letter. Medium = pick the matching picture. Hard = spell the word. Use the toggle to switch between dragging or typing in Hard mode.")
+                Text("Easy = listen & pick a letter. Medium = pick the matching picture. Hard = spell the word, by dragging letters (easier) or typing on the keyboard (harder).")
             }
 
             ForEach(modulesByGroup, id: \.0) { group, modules in

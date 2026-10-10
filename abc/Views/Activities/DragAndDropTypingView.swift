@@ -40,9 +40,13 @@ struct DragAndDropTypingView: View {
     @State private var targetWord = ""
 
     // Hint + teaching state
-    /// Letters revealed as ghosts in the drop slots (left-to-right). Each hint
-    /// halves the points this word will earn. Resets per word.
+    /// Letters revealed as ghosts in the drop slots (left-to-right, display
+    /// only). Resets per word.
     @State private var revealedHints = 0
+    /// Number of hint-button presses — this is what halves the points. Kept
+    /// separate from `revealedHints` so skipping past letters the child
+    /// already placed correctly doesn't multi-halve the reward.
+    @State private var hintPresses = 0
     @State private var showHintConfirm = false
     @State private var isTeaching = false
     @State private var wrongAttempts = 0
@@ -77,6 +81,10 @@ struct DragAndDropTypingView: View {
                     portraitLayout(size: geo.size)
                 }
             }
+            // Floating assist controls — overlaid so they never consume layout
+            // space from the image/slots.
+            .overlay(alignment: .topTrailing) { hintButton }
+            .overlay(alignment: .top) { teachingBanner }
             .coordinateSpace(name: "GameArea")
             .onPreferenceChange(DropZonePreferenceKey.self) { preferences in
                 self.dropZones = preferences
@@ -208,8 +216,6 @@ struct DragAndDropTypingView: View {
     
     private var dropArea: some View {
       VStack(spacing: 16) {
-        assistBar
-
         HStack(spacing: 12) {
             ForEach(0..<slots.count, id: \.self) { index in
                 ZStack {
@@ -275,18 +281,13 @@ struct DragAndDropTypingView: View {
       }
     }
 
-    // MARK: - Assist Bar (Hint button + teaching banner)
+    // MARK: - Floating Assist Controls (Hint button + teaching banner)
 
+    /// Compact lightbulb button floating in the top-right of the play area —
+    /// same visual language as the settings gear in the HUD.
     @ViewBuilder
-    private var assistBar: some View {
-        if isTeaching {
-            Label("Let's spell it together — tap the glowing letter.", systemImage: "hand.point.up.left.fill")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color(hex: "FFE0B2"))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Capsule().fill(Color(hex: "4E342E").opacity(0.7)))
-        } else {
+    private var hintButton: some View {
+        if !isTeaching {
             Button {
                 if revealedHints >= targetWord.count {
                     revealNextHint()
@@ -294,40 +295,37 @@ struct DragAndDropTypingView: View {
                     showHintConfirm = true
                 }
             } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "lightbulb.fill")
-                    Text("Hint")
-                        .fontWeight(.bold)
-                    Text("· earns \(potentialEarn) pts")
-                        .font(.caption)
-                        .opacity(0.9)
-                }
-                .foregroundStyle(Color(hex: "3E2723"))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(
-                    Capsule().fill(
-                        LinearGradient(
-                            colors: [Color(hex: "FFCC80"), Color(hex: "FFB74D")],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                )
-                .shadow(color: .black.opacity(0.3), radius: 6, x: 0, y: 3)
+                Image(systemName: "lightbulb.fill")
+                    .font(.title2)
+                    .foregroundStyle(.yellow)
+                    .padding(10)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Circle())
+                    .shadow(radius: 5)
             }
             .buttonStyle(.plain)
+            .padding(.trailing, 16)
+            .padding(.top, 8)
+        }
+    }
+
+    @ViewBuilder
+    private var teachingBanner: some View {
+        if isTeaching {
+            Label("Let's spell it together — tap the glowing letter.", systemImage: "hand.point.up.left.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color(hex: "FFE0B2"))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(Color(hex: "4E342E").opacity(0.7)))
+                .padding(.top, 8)
+                .transition(.move(edge: .top).combined(with: .opacity))
         }
     }
 
     /// Index of the first empty slot (the one teaching points at), or nil.
     private var nextEmptySlotIndex: Int? {
         slots.firstIndex(where: { $0 == nil })
-    }
-
-    /// Points this word will earn if solved right now, given hints used so far.
-    private var potentialEarn: Int {
-        TypingAssistConfig.earnedPoints(base: pointsPerCorrectAnswer, hints: revealedHints)
     }
 
     private func ghostLetter(at index: Int) -> String? {
@@ -337,9 +335,39 @@ struct DragAndDropTypingView: View {
         return String(char)
     }
 
+    /// Length of the leading run of slots whose placed letter matches the
+    /// target word.
+    private var correctPrefixLength: Int {
+        var length = 0
+        for (index, slot) in slots.enumerated() {
+            guard let slot,
+                  slot.text == String(targetWord[targetWord.index(targetWord.startIndex, offsetBy: index)])
+            else { break }
+            length += 1
+        }
+        return length
+    }
+
     private func revealNextHint() {
         guard revealedHints < targetWord.count else { return }
-        revealedHints += 1
+
+        // Keep the letters the child already placed right; return everything
+        // after the correct prefix to the pool.
+        let keep = correctPrefixLength
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
+            for index in keep..<slots.count {
+                if let letter = slots[index],
+                   let mainIndex = allLetters.firstIndex(where: { $0.id == letter.id }) {
+                    allLetters[mainIndex].isPlaced = false
+                }
+                slots[index] = nil
+            }
+        }
+
+        // Reveal the next letter the child doesn't have yet — never re-reveal
+        // something they already placed correctly.
+        revealedHints = min(targetWord.count, max(revealedHints, keep) + 1)
+        hintPresses += 1
 
         if TypingAssistConfig.bankPenaltyPerHint > 0 {
             points = max(0, points - TypingAssistConfig.bankPenaltyPerHint)
@@ -363,6 +391,8 @@ struct DragAndDropTypingView: View {
         guard !isTeaching else { return }
         isTeaching = true
         revealedHints = targetWord.count
+        // Teaching reveals the whole word, so this word earns the floor amount.
+        hintPresses = max(hintPresses, Int.bitWidth)
         // Clear the board so the child rebuilds it one correct letter at a time.
         slots = Array(repeating: nil, count: targetWord.count)
         for i in allLetters.indices { allLetters[i].isPlaced = false }
@@ -444,6 +474,7 @@ struct DragAndDropTypingView: View {
         allLetters = targetWord.map { DraggableLetter(text: String($0)) }.shuffled()
         slots = Array(repeating: nil, count: targetWord.count)
         revealedHints = 0
+        hintPresses = 0
         isTeaching = false
         wrongAttempts = 0
     }
@@ -559,7 +590,7 @@ struct DragAndDropTypingView: View {
         }
 
         if currentWord == targetWord {
-            finishCB(TypingAssistConfig.earnedPoints(base: pointsPerCorrectAnswer, hints: revealedHints))
+            finishCB(TypingAssistConfig.earnedPoints(base: pointsPerCorrectAnswer, hints: hintPresses))
         } else {
             handleWrongOrder()
         }

@@ -62,11 +62,21 @@ struct KeyboardTypingView: View {
     @State private var wrongAttempts = 0
 
     // Hint + teaching state
-    /// Number of letters revealed by the hint button (left-to-right). Each
-    /// reveal halves the points this word will earn. Resets per word.
+    /// Number of letters revealed as ghosts (left-to-right, display only).
+    /// Resets per word.
     @State private var revealedHints = 0
+    /// Number of hint-button presses — this is what halves the points. Kept
+    /// separate from `revealedHints` so skipping past letters the child
+    /// already typed correctly doesn't multi-halve the reward.
+    @State private var hintPresses = 0
     /// Confirmation before spending points on a hint.
     @State private var showHintConfirm = false
+    /// Blocks keystrokes while a wrong answer's shake/clear is in flight, so
+    /// rapid typing can't re-trigger `checkAnswer()` once per extra key.
+    @State private var inputLocked = false
+    /// The text to snap back to while `inputLocked` — a fixed snapshot, not
+    /// the onChange `oldValue`, which would ping-pong between the two values.
+    @State private var lockedText = ""
     /// Once `wrongAttempts` crosses the threshold, guided teaching takes over.
     @State private var isTeaching = false
     /// Speaks hint/teaching letters aloud.
@@ -98,6 +108,10 @@ struct KeyboardTypingView: View {
                     portraitLayout(size: geo.size)
                 }
             }
+            // Floating assist controls — overlaid so they never consume layout
+            // space from the image/slots.
+            .overlay(alignment: .topTrailing) { hintButton }
+            .overlay(alignment: .top) { teachingBanner }
             .onAppear {
                 setupGame()
                 calculateLetterSize(for: geo.size)
@@ -112,7 +126,7 @@ struct KeyboardTypingView: View {
                 calculateLetterSize(for: geo.size)
             }
             .onChange(of: typedText) { oldValue, newValue in
-                handleTextChange(newValue)
+                handleTextChange(from: oldValue, to: newValue)
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
                 updateKeyboardHeight(from: note)
@@ -232,7 +246,7 @@ struct KeyboardTypingView: View {
         let minSize: CGFloat = 36
         // Cap slot size more aggressively when the keyboard is up so 2-row
         // words don't dominate the remaining vertical space.
-        let maxSize: CGFloat = keyboardHeight > 0 ? 56 : 80
+        let maxSize: CGFloat = keyboardHeight > 0 ? 64 : 80
         letterSize = min(max(idealSize, minSize), maxSize)
     }
 
@@ -264,13 +278,15 @@ struct KeyboardTypingView: View {
     }
 
     private func imageHeight(for availableHeight: CGFloat, keyboardUp: Bool) -> CGFloat {
-        let typingAreaEstimate: CGFloat = 220 // approx height of slots + padding
+        // The hint button floats as an overlay now, so the typing area is just
+        // slots + padding.
+        let typingAreaEstimate: CGFloat = 170
         let remaining = max(0, availableHeight - typingAreaEstimate)
         if keyboardUp {
-            // Cap aggressively so the slots are always visible on small phones,
-            // but enforce a minimum so the image doesn't vanish when vertical
-            // space is very tight (e.g. iPhone landscape with the keyboard up).
-            return max(80, min(remaining, 130))
+            // Cap so the slots are always visible on small phones, but enforce
+            // a minimum so the image doesn't vanish when vertical space is
+            // very tight (e.g. iPhone landscape with the keyboard up).
+            return max(100, min(remaining, 170))
         } else {
             return min(remaining, 200)
         }
@@ -354,9 +370,7 @@ struct KeyboardTypingView: View {
     // MARK: - Child Views
     
     private var typingArea: some View {
-        VStack(spacing: 20) {
-            assistBar
-
+        VStack(spacing: keyboardHeight > 0 ? 12 : 20) {
             // Letter slots showing typed letters (wraps for long words)
             VStack(spacing: 10) {
                 ForEach(Array(letterRows.enumerated()), id: \.offset) { _, range in
@@ -423,18 +437,13 @@ struct KeyboardTypingView: View {
         }
     }
 
-    // MARK: - Assist Bar (Hint button + teaching banner)
+    // MARK: - Floating Assist Controls (Hint button + teaching banner)
 
+    /// Compact lightbulb button floating in the top-right of the play area —
+    /// same visual language as the settings gear in the HUD.
     @ViewBuilder
-    private var assistBar: some View {
-        if isTeaching {
-            Label("Let's spell it together — tap the glowing letter.", systemImage: "hand.point.up.left.fill")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color(hex: "FFE0B2"))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Capsule().fill(Color(hex: "4E342E").opacity(0.7)))
-        } else {
+    private var hintButton: some View {
+        if !isTeaching {
             Button {
                 // No cost once the whole word is already revealed.
                 if revealedHints >= targetWord.count {
@@ -443,36 +452,33 @@ struct KeyboardTypingView: View {
                     showHintConfirm = true
                 }
             } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "lightbulb.fill")
-                    Text("Hint")
-                        .fontWeight(.bold)
-                    Text("· earns \(potentialEarn) pts")
-                        .font(.caption)
-                        .opacity(0.9)
-                }
-                .foregroundStyle(Color(hex: "3E2723"))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(
-                    Capsule().fill(
-                        LinearGradient(
-                            colors: [Color(hex: "FFCC80"), Color(hex: "FFB74D")],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                )
-                .shadow(color: .black.opacity(0.3), radius: 6, x: 0, y: 3)
+                Image(systemName: "lightbulb.fill")
+                    .font(.title2)
+                    .foregroundStyle(.yellow)
+                    .padding(10)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Circle())
+                    .shadow(radius: 5)
             }
             .buttonStyle(.plain)
             .disabled(keyboardPaused)
+            .padding(.trailing, 16)
+            .padding(.top, 8)
         }
     }
 
-    /// Points this word will earn if solved right now, given hints used so far.
-    private var potentialEarn: Int {
-        TypingAssistConfig.earnedPoints(base: pointsPerCorrectAnswer, hints: revealedHints)
+    @ViewBuilder
+    private var teachingBanner: some View {
+        if isTeaching {
+            Label("Let's spell it together — tap the glowing letter.", systemImage: "hand.point.up.left.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color(hex: "FFE0B2"))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(Color(hex: "4E342E").opacity(0.7)))
+                .padding(.top, 8)
+                .transition(.move(edge: .top).combined(with: .opacity))
+        }
     }
 
     /// The dimmed "ghost" letter to show in an as-yet-unfilled slot: revealed
@@ -484,9 +490,31 @@ struct KeyboardTypingView: View {
         return String(char)
     }
 
+    /// Longest prefix of `typedText` that matches the target word.
+    private var correctPrefix: String {
+        var length = 0
+        for (typed, expected) in zip(typedText, targetWord) {
+            guard typed == expected else { break }
+            length += 1
+        }
+        return String(targetWord.prefix(length))
+    }
+
     private func revealNextHint() {
         guard revealedHints < targetWord.count else { return }
-        revealedHints += 1
+
+        // Keep the letters the child already got right; drop the wrong ones.
+        let keep = correctPrefix
+        if typedText != keep {
+            withAnimation(.easeOut(duration: 0.2)) {
+                typedText = keep
+            }
+        }
+
+        // Reveal the next letter the child doesn't have yet — never re-reveal
+        // something they already typed correctly.
+        revealedHints = min(targetWord.count, max(revealedHints, keep.count) + 1)
+        hintPresses += 1
 
         // Optional "constant punishment" dial: drain banked points per press.
         if TypingAssistConfig.bankPenaltyPerHint > 0 {
@@ -513,26 +541,38 @@ struct KeyboardTypingView: View {
     private func enterTeachingMode() {
         guard !isTeaching else { return }
         isTeaching = true
+        inputLocked = false
         typedText = ""
         // Teaching reveals the whole word, so this word earns the floor amount.
         revealedHints = targetWord.count
+        hintPresses = max(hintPresses, Int.bitWidth)
         // Nudge the first letter.
         if let first = targetWord.first { speakLetter(first) }
         isTextFieldFocused = true
     }
 
     // MARK: - Game Logic
-    
+
     private func setupGame() {
         targetWord = (exercise.answer ?? "").uppercased()
         typedText = ""
         wrongAttempts = 0
         shakeOffset = 0
         revealedHints = 0
+        hintPresses = 0
+        inputLocked = false
         isTeaching = false
     }
 
-    private func handleTextChange(_ newValue: String) {
+    private func handleTextChange(from oldValue: String, to newValue: String) {
+        // While a wrong answer's shake/clear is playing, swallow every
+        // keystroke — otherwise each extra key re-fills the word and
+        // re-triggers checkAnswer(), racking up wrong attempts in one burst.
+        if inputLocked {
+            if newValue != lockedText { typedText = lockedText }
+            return
+        }
+
         // Convert to uppercase and limit to target word length
         let uppercased = newValue.uppercased()
 
@@ -553,8 +593,9 @@ struct KeyboardTypingView: View {
             typedText = filtered
         }
 
-        // Check answer when complete
-        if typedText.count == targetWord.count {
+        // Check answer only on the transition to a full word, so re-renders
+        // or clamped extra keys can't evaluate the same attempt twice.
+        if typedText.count == targetWord.count && oldValue.count < targetWord.count {
             checkAnswer()
         }
     }
@@ -589,7 +630,7 @@ struct KeyboardTypingView: View {
             // Tell any other view in the hierarchy that an activity just
             // succeeded so they can drop their own keyboards.
             NotificationCenter.default.post(name: .activityDidSucceed, object: nil)
-            finishCB(TypingAssistConfig.earnedPoints(base: pointsPerCorrectAnswer, hints: revealedHints))
+            finishCB(TypingAssistConfig.earnedPoints(base: pointsPerCorrectAnswer, hints: hintPresses))
         } else {
             // Wrong answer - shake animation
             wrongAttempts += 1
@@ -600,6 +641,11 @@ struct KeyboardTypingView: View {
                 enterTeachingMode()
                 return
             }
+
+            // Freeze input until the slots are cleared below, so one burst of
+            // fast typing can only ever count as a single wrong attempt.
+            lockedText = typedText
+            inputLocked = true
 
             // Error haptic
             let generator = UINotificationFeedbackGenerator()
@@ -623,8 +669,10 @@ struct KeyboardTypingView: View {
             }
             
             // Clear typed text once the shake is done so the user immediately
-            // sees the slots empty and ready for another attempt.
+            // sees the slots empty and ready for another attempt. Unlock
+            // first — the locked guard would otherwise swallow this clear too.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                inputLocked = false
                 withAnimation(.easeOut(duration: 0.2)) {
                     typedText = ""
                 }

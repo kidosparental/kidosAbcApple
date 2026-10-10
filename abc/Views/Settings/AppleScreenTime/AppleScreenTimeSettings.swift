@@ -55,7 +55,7 @@ struct AppleScreenTimeSettings: View {
                 // Section for selecting content
                 Section(
                     header: Text("Rewarded Content"),
-                    footer: Text("The content you select will be blocked by default. It can be unblocked by your child when your child earns and redeems points.")
+                    footer: Text("The content you select will be blocked by default. It can be unblocked by your child when your child earns and redeems points. Rewards never override limits set in Apple's Screen Time settings — those always apply first.")
                 ) {
                     Button("Select Apps & Websites") {
                         // Load the previously saved selection before showing the picker

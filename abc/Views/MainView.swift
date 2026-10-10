@@ -7,6 +7,7 @@
 
 import SwiftUI
 import SwiftData
+import AVFoundation
 
 // Make sure SleepTheme is available (from the previous code snippet).
 // If you didn't paste the previous code, let me know!
@@ -61,6 +62,9 @@ struct MainView: View {
     @State private var childID: UUID = UUID() // Forces view recreation
     @State private var showRewardSheet: Bool = false
     @State private var showSuccess: Bool = false
+    /// Shows a brief "turn up the volume" banner when the device volume is
+    /// too low to hear the word audio.
+    @State private var showVolumeWarning: Bool = false
     
     var body: some View {
         NavigationStack {
@@ -88,7 +92,12 @@ struct MainView: View {
                 VStack(spacing: 0) {
                     // 2. Top HUD (Score & Settings)
                     gameHUD
-                    
+
+                    if showVolumeWarning {
+                        volumeWarningBanner
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+
                     Spacer()
                     
                     // 3. Main Activity Stage
@@ -108,7 +117,10 @@ struct MainView: View {
                 // 5. Full-screen success overlay (covers HUD + control bar).
                 // Stays up until the user taps the embedded Next button.
                 if showSuccess {
-                    SuccessOverlay {
+                    SuccessOverlay(
+                        earnedPoints: scoreForActivity ?? 0,
+                        basePoints: pointsPerCorrectAnswer
+                    ) {
                         withAnimation(.easeIn(duration: 0.25)) {
                             showSuccess = false
                         }
@@ -122,6 +134,7 @@ struct MainView: View {
                 if currentExercise == nil {
                     generateNewActivity()
                 }
+                checkVolumeLevel()
             }
             .onChange(of: modules) {
                 if currentExercise == nil && !modules.isEmpty {
@@ -153,6 +166,10 @@ extension MainView {
                         .font(.system(.title3, design: .rounded, weight: .bold))
                         .foregroundStyle(SleepTheme.textPrimary)
                         .monospacedDigit()
+                        // Roll the digits when the total changes so kids see
+                        // the number tick up after each word.
+                        .contentTransition(.numericText(value: Double(points)))
+                        .animation(.easeOut(duration: 0.6), value: points)
                 }
                 .padding(.vertical, 8)
                 .padding(.horizontal, 16)
@@ -395,6 +412,41 @@ extension MainView {
             .padding(.horizontal)
         }
     
+    // Small glanceable banner shown when the device volume is too low to
+    // hear the word audio. Icon-forward so pre-readers get the message too.
+    var volumeWarningBanner: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "speaker.slash.fill")
+                .foregroundStyle(.orange)
+            Text("Turn up the volume!")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(SleepTheme.textPrimary)
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 16)
+        .background(.ultraThinMaterial)
+        .clipShape(Capsule())
+        .overlay(
+            Capsule().stroke(Color.orange.opacity(0.4), lineWidth: 1)
+        )
+        .shadow(radius: 5)
+        .padding(.top, 10)
+    }
+
+    /// Flashes the volume banner for a few seconds if the system output
+    /// volume is so low the word audio would be inaudible.
+    func checkVolumeLevel() {
+        guard AVAudioSession.sharedInstance().outputVolume < 0.15 else { return }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+            showVolumeWarning = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+            withAnimation(.easeOut(duration: 0.3)) {
+                showVolumeWarning = false
+            }
+        }
+    }
+
     // Helper for consistent buttons
     func actionButton(icon: String, color: Color, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {

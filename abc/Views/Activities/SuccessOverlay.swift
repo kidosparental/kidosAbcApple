@@ -9,6 +9,12 @@ import SwiftUI
 
 
 struct SuccessOverlay: View {
+    /// Points this word actually earned (possibly reduced by hints).
+    var earnedPoints: Int = 0
+    /// The full, no-hints reward — used to style the earned amount: full
+    /// points get a big gold "+N", a reduced reward renders smaller and
+    /// muted so even a non-reader can tell they got less than usual.
+    var basePoints: Int = 0
     /// Called when the user taps the green continue button.
     var onNext: () -> Void = {}
 
@@ -16,6 +22,11 @@ struct SuccessOverlay: View {
     @State private var contentOpacity: Double = 0
     @State private var dimProgress: Double = 0 // 0 = no dim, 1 = fully dim
     @State private var buttonGlow: Double = 0 // 0 = subtle, 1 = bright glow
+    /// Rolls from 0 up to `earnedPoints` shortly after the overlay appears.
+    @State private var shownPoints: Int = 0
+    @State private var pointsScale: CGFloat = 0.3
+
+    private var isReducedReward: Bool { earnedPoints > 0 && earnedPoints < basePoints }
 
     /// Force every window in the active scenes to end editing. Used to keep
     /// the typing keyboard from sneaking back up while the congrats screen is
@@ -58,6 +69,38 @@ struct SuccessOverlay: View {
                     )
                     .shadow(color: Color(hex: "66BB6A").opacity(0.5), radius: 20)
 
+                // Earned points — rolls up from 0 so the gain is impossible
+                // to miss. Full reward = big and gold; hint-reduced reward =
+                // smaller and muted, a size/color cue readable without words.
+                if earnedPoints > 0 {
+                    HStack(spacing: 8) {
+                        Image(systemName: "star.fill")
+                            .foregroundStyle(isReducedReward ? Color(hex: "BCAAA4") : .yellow)
+                        Text("+\(shownPoints)")
+                            .monospacedDigit()
+                            .contentTransition(.numericText(value: Double(shownPoints)))
+                    }
+                    .font(.system(size: isReducedReward ? 30 : 44, weight: .bold, design: .rounded))
+                    .foregroundStyle(
+                        isReducedReward
+                        ? LinearGradient(
+                            colors: [Color(hex: "BCAAA4"), Color(hex: "A1887F")],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        : LinearGradient(
+                            colors: [Color(hex: "FFD54F"), Color(hex: "FFB300")],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .shadow(
+                        color: (isReducedReward ? Color.clear : Color(hex: "FFB300").opacity(0.6)),
+                        radius: 12
+                    )
+                    .scaleEffect(pointsScale)
+                }
+
                 Text("Great Job!")
                     .font(.system(size: 48, weight: .bold, design: .rounded))
                     .foregroundStyle(
@@ -94,6 +137,15 @@ struct SuccessOverlay: View {
             withAnimation(.easeOut(duration: 0.7)) {
                 dimProgress = 1.0
                 buttonGlow = 1.0
+            }
+            // Pop the "+N" in, then roll the number up from 0.
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.55).delay(0.25)) {
+                pointsScale = 1.0
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                withAnimation(.easeOut(duration: 0.8)) {
+                    shownPoints = earnedPoints
+                }
             }
             // Hammer the keyboard down at three moments: right away, after the
             // overlay's appearance animation starts, and after SwiftUI has had
@@ -145,6 +197,10 @@ struct SuccessOverlay: View {
 }
 
 
-#Preview {
-    SuccessOverlay()
+#Preview("Full reward") {
+    SuccessOverlay(earnedPoints: 50, basePoints: 50)
+}
+
+#Preview("Hint-reduced reward") {
+    SuccessOverlay(earnedPoints: 12, basePoints: 50)
 }
