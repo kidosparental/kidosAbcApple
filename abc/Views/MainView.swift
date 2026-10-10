@@ -96,6 +96,10 @@ struct MainView: View {
                     // 2. Top HUD (Score & Settings)
                     gameHUD
 
+                    if hintAvailable {
+                        hintRow
+                    }
+
                     if showVolumeWarning {
                         volumeWarningBanner
                             .transition(.move(edge: .top).combined(with: .opacity))
@@ -249,48 +253,58 @@ extension MainView {
             
             Spacer()
 
-            // Right side: hint bulb (typing activities only) sitting in line
-            // with either the close button (restricted practice mode) or the
-            // protected settings gear.
-            HStack(spacing: 10) {
-                if hintAvailable {
-                    Button {
-                        NotificationCenter.default.post(name: .hintRequested, object: nil)
-                    } label: {
-                        Image(systemName: "lightbulb.fill")
-                            .font(.title2)
-                            .foregroundStyle(.yellow)
-                            .padding(10)
-                            .background(.ultraThinMaterial)
-                            .clipShape(Circle())
-                    }
+            // Right side: either a close button (restricted practice mode) or
+            // the protected settings gear.
+            if let onClose {
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.title2)
+                        .foregroundStyle(SleepTheme.textSecondary)
+                        .frame(width: 24, height: 24)
+                        .padding(10)
+                        .background(.ultraThinMaterial)
+                        .clipShape(Circle())
                 }
-
-                if let onClose {
-                    Button(action: onClose) {
-                        Image(systemName: "xmark")
-                            .font(.title2)
-                            .foregroundStyle(SleepTheme.textSecondary)
-                            .padding(10)
-                            .background(.ultraThinMaterial)
-                            .clipShape(Circle())
-                    }
-                } else {
-                    ProtectedLink {
-                        Image(systemName: "gearshape.fill")
-                            .font(.title2)
-                            .foregroundStyle(SleepTheme.textSecondary)
-                            .padding(10)
-                            .background(.ultraThinMaterial)
-                            .clipShape(Circle())
-                    } destination: {
-                        SettingsView()
-                    }
+            } else {
+                ProtectedLink {
+                    Image(systemName: "gearshape.fill")
+                        .font(.title2)
+                        .foregroundStyle(SleepTheme.textSecondary)
+                        .frame(width: 24, height: 24)
+                        .padding(10)
+                        .background(.ultraThinMaterial)
+                        .clipShape(Circle())
+                } destination: {
+                    SettingsView()
                 }
             }
         }
         .padding(.horizontal)
         .padding(.top)
+    }
+
+    /// Hint bulb on its own row directly under the HUD, trailing-aligned so
+    /// it lines up with the settings gear / close button above it.
+    var hintRow: some View {
+        HStack {
+            Spacer()
+            Button {
+                NotificationCenter.default.post(name: .hintRequested, object: nil)
+            } label: {
+                // Fixed frame matches the gear/close icons exactly — the
+                // lightbulb glyph is narrower, and without this its circle
+                // comes out smaller and slightly off-center from theirs.
+                Image(systemName: "lightbulb.fill")
+                    .font(.title2)
+                    .foregroundStyle(.yellow)
+                    .frame(width: 24, height: 24)
+                    .padding(10)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Circle())
+            }
+        }
+        .padding(.horizontal)
+        .padding(.top, 8)
     }
 
     /// The HUD hint bulb only applies to the two typing activities, and goes

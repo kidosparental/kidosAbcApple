@@ -103,9 +103,9 @@ struct KeyboardTypingView: View {
             ZStack {
                 // Main content - use width/height ratio for better iPad landscape detection
                 if geo.size.width > geo.size.height {
-                    landscapeLayout(size: geo.size)
+                    landscapeLayout(size: geo.size, keyboardOverlap: keyboardOverlap(for: geo))
                 } else {
-                    portraitLayout(size: geo.size)
+                    portraitLayout(size: geo.size, keyboardOverlap: keyboardOverlap(for: geo))
                 }
             }
             // Teaching banner overlaid so it never consumes layout space from
@@ -193,6 +193,15 @@ struct KeyboardTypingView: View {
             .forEach { $0.endEditing(true) }
     }
 
+    /// How far the keyboard actually intrudes into THIS view. `keyboardHeight`
+    /// is measured from the bottom of the screen, but this view's bottom edge
+    /// sits ~100pt above that (control bar + safe area) — reserving the full
+    /// keyboard height squeezes the image/slots far more than needed.
+    private func keyboardOverlap(for geo: GeometryProxy) -> CGFloat {
+        let bottomGap = max(0, UIScreen.main.bounds.maxY - geo.frame(in: .global).maxY)
+        return max(0, keyboardHeight - bottomGap)
+    }
+
     private func updateKeyboardHeight(from note: Notification) {
         guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
         let screenMaxY = UIScreen.main.bounds.maxY
@@ -264,9 +273,9 @@ struct KeyboardTypingView: View {
     // 📱 Portrait: When the keyboard appears, reserve space for it with bottom
     // padding (and disable SwiftUI's automatic offset) so the entire content
     // shrinks to fit above the keyboard instead of being pushed off-screen.
-    func portraitLayout(size: CGSize) -> some View {
+    func portraitLayout(size: CGSize, keyboardOverlap: CGFloat) -> some View {
         let isKeyboardUp = keyboardHeight > 0
-        let availableHeight = size.height - keyboardHeight - 32 // padding budget
+        let availableHeight = size.height - keyboardOverlap - 32 // padding budget
 
         return VStack(spacing: 12) {
             KidosImage(exercise: exercise, questionFormat: exercise.questionFormat)
@@ -280,26 +289,40 @@ struct KeyboardTypingView: View {
         }
         .padding(.horizontal)
         .padding(.top, 16)
-        .padding(.bottom, 12 + keyboardHeight)
+        .padding(.bottom, 12 + keyboardOverlap)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(.easeOut(duration: 0.25), value: keyboardHeight)
         .ignoresSafeArea(.keyboard, edges: .bottom)
     }
 
+    /// Width of the letter-slot container: longest row of slots plus the
+    /// inter-letter spacing and the container's own padding. The word images
+    /// are square, so capping the image height at this width makes the image
+    /// card line up with the box below it.
+    private var slotsBoxWidth: CGFloat {
+        let lettersPerRow = CGFloat(max(1, letterRows.map { $0.count }.max() ?? 1))
+        return lettersPerRow * letterSize + (lettersPerRow - 1) * 12 + 32
+    }
+
+    /// Estimated height of `typingArea` (slot rows + container padding + the
+    /// VStack spacing above it) — what's left of the available height after
+    /// this goes to the image.
+    private var typingAreaHeightEstimate: CGFloat {
+        let rows = CGFloat(letterRows.count)
+        return rows * letterSize * 1.14 + (rows - 1) * 10 + 32 + 12
+    }
+
     private func imageHeight(for availableHeight: CGFloat, keyboardUp: Bool) -> CGFloat {
-        // The hint button floats as an overlay now, so the typing area is just
-        // slots + padding.
-        let typingAreaEstimate: CGFloat = 170
-        let remaining = max(0, availableHeight - typingAreaEstimate)
+        let remaining = max(0, availableHeight - typingAreaHeightEstimate)
+        // Grow the image until its card is as wide as the letter-slot box,
+        // but never squeeze the slots off-screen.
+        let cap = min(remaining, slotsBoxWidth)
         if keyboardUp {
-            // Cap so the slots are always visible on small phones, but enforce
-            // a minimum so the image doesn't vanish when vertical space is
-            // very tight (e.g. iPhone landscape with the keyboard up). The cap
-            // is generous so the image card fills out toward the same width
-            // as the letter-slot container below it.
-            return max(100, min(remaining, 210))
+            // Enforce a minimum so the image doesn't vanish when vertical
+            // space is very tight (e.g. iPhone landscape with the keyboard up).
+            return max(100, cap)
         } else {
-            return min(remaining, 200)
+            return cap
         }
     }
     
@@ -308,9 +331,9 @@ struct KeyboardTypingView: View {
     // below) so the keyboard rests directly beneath the text boxes instead of
     // making them appear shoved to one side.
     @ViewBuilder
-    func landscapeLayout(size: CGSize) -> some View {
+    func landscapeLayout(size: CGSize, keyboardOverlap: CGFloat) -> some View {
         if keyboardHeight > 0 {
-            landscapeKeyboardUpLayout(size: size)
+            landscapeKeyboardUpLayout(size: size, keyboardOverlap: keyboardOverlap)
         } else {
             HStack(spacing: 20) {
                 // Left: Image with speaker button
@@ -348,7 +371,7 @@ struct KeyboardTypingView: View {
     // and the keyboard ends up directly beneath the slots. The image expands
     // to fill all the space between the top HUD and the typing slots, and the
     // speaker button scales with it so it doesn't dominate small images.
-    private func landscapeKeyboardUpLayout(size: CGSize) -> some View {
+    private func landscapeKeyboardUpLayout(size: CGSize, keyboardOverlap: CGFloat) -> some View {
         // Reference height we consider "normal" for the image — used to derive
         // a scale factor for the speaker button so it shrinks with the image.
         let referenceImageHeight: CGFloat = 240
@@ -372,7 +395,7 @@ struct KeyboardTypingView: View {
         }
         .padding(.horizontal)
         .padding(.top, 16)
-        .padding(.bottom, 12 + keyboardHeight)
+        .padding(.bottom, 12 + keyboardOverlap)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(.easeOut(duration: 0.25), value: keyboardHeight)
         .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -415,20 +438,17 @@ struct KeyboardTypingView: View {
 
 
             // Hidden text field for keyboard input
-            // Keep small size (not 0x0) so it can properly receive focus
-            TextField("", text: $typedText)
+            // Keep small size (not 0x0) so it can properly receive focus.
+            // axis: .vertical makes the return key insert a newline instead of
+            // submitting — a submit resigns the keyboard, which then fights the
+            // auto-refocus logic and bounces up and down. The newline itself is
+            // immediately stripped by the letters-only filter in
+            // handleTextChange, so return is a true no-op.
+            TextField("", text: $typedText, axis: .vertical)
                 .textInputAutocapitalization(.characters)
                 .disableAutocorrection(true)
                 .autocorrectionDisabled(true)
                 .keyboardType(.asciiCapable)
-                .onSubmit {
-                    // The return key would otherwise resign the keyboard, and
-                    // the resulting hide → auto-refocus → show cycle makes the
-                    // keyboard bounce up and down. Re-assert focus right away
-                    // so return is simply a no-op.
-                    guard !keyboardPaused else { return }
-                    isTextFieldFocused = true
-                }
                 .focused($isTextFieldFocused)
                 .frame(width: 1, height: 1)
                 .opacity(0.001)
