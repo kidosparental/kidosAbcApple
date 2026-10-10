@@ -7,8 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		910F03262ED63932009148B8 /* kidosAbcFmwrk.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 910F031E2ED63932009148B8 /* kidosAbcFmwrk.framework */; };
-		910F03272ED63932009148B8 /* kidosAbcFmwrk.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 910F031E2ED63932009148B8 /* kidosAbcFmwrk.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		910F03262ED63932009148B8 /* kidosAbcFmwrk.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 910F031E2ED63932009148B8 /* kidosAbcFmwrk.framework */; platformFilter = ios; };
+		910F03272ED63932009148B8 /* kidosAbcFmwrk.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 910F031E2ED63932009148B8 /* kidosAbcFmwrk.framework */; platformFilter = ios; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		910F03362ED63B3D009148B8 /* DeviceActivity.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 910F03352ED63B3D009148B8 /* DeviceActivity.framework */; };
 		910F033E2ED63B3D009148B8 /* deviceActivityMonitor.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 910F03332ED63B3D009148B8 /* deviceActivityMonitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		910F034A2ED63B9B009148B8 /* ManagedSettings.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 910F03492ED63B9B009148B8 /* ManagedSettings.framework */; };
@@ -538,6 +538,7 @@
 /* Begin PBXTargetDependency section */
 		910F03252ED63932009148B8 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
+			platformFilter = ios;
 			target = 910F031D2ED63932009148B8 /* kidosAbcFmwrk */;
 			targetProxy = 910F03242ED63932009148B8 /* PBXContainerItemProxy */;
 		};
@@ -733,6 +734,7 @@
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -796,6 +798,7 @@
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;

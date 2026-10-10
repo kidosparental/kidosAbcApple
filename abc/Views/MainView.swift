@@ -429,7 +429,10 @@ extension MainView {
                 exercise.recordCorrectAttempt()
                 let generator = UINotificationFeedbackGenerator()
                 generator.notificationOccurred(.success)
-                points += pointsPerCorrectAnswer
+                // `score` is the points the activity decided to award. For
+                // multiple-choice this is the full `pointsPerCorrectAnswer`;
+                // for typing it may be reduced by hints used on this word.
+                points += score
 
                 // Force every window to end editing so any keyboard from the
                 // typing activity is gone before the success overlay shows

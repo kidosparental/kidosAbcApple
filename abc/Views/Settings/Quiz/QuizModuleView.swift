@@ -400,9 +400,15 @@ struct AddExerciseView: View {
         let questionFormat = QuestionFormat(showPicture: true, showSpeaker: true, exerciseTypeRaw: exerciseType)
 
         let trimmedAnswer = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Derive a spaced-out hint from the answer (e.g. "CAT" -> "C A T"),
+        // matching the built-in content. The in-activity hint button reveals
+        // these letters one at a time.
+        let derivedHint = trimmedAnswer.isEmpty
+            ? nil
+            : trimmedAnswer.uppercased().map { String($0) }.joined(separator: " ")
         let exercise = QuizExercise(
             questionAssetImg: imagePath,
-            hint: nil, //TODO: must be able to add hint
+            hint: derivedHint,
             answer: trimmedAnswer.isEmpty ? nil : trimmedAnswer,
             questionFomat: questionFormat,
             module: module

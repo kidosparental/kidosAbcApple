@@ -12,6 +12,8 @@ struct WordToPictureView: View {
     @Bindable var exercise: QuizExercise
     var finishCB: (Int) -> Void
 
+    @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
+
     @State private var shakeIndex: Int? = nil
     @State private var isLocked = false
     @State private var displayedOptions: [String] = []
@@ -135,7 +137,7 @@ struct WordToPictureView: View {
         guard !isLocked else { return }
 
         if asset == exercise.questionAssetImg {
-            finishCB(100)
+            finishCB(pointsPerCorrectAnswer)
         } else {
             isLocked = true
 

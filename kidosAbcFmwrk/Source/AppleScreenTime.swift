@@ -74,12 +74,14 @@ public func clearAllRestrictions() {
 }
 
 
-public func startMonitoring(selection: FamilyActivitySelection) {
+public func startMonitoring(selection: FamilyActivitySelection, durationMinutes: Int) {
     let runAfter = Date()
-    guard let newStartTime = Calendar.current.date(byAdding: .minute, value: 2, to: runAfter) else {
+    // Small lead time before the unlock window opens, then run for the redeemed duration.
+    let leadMinutes = 2
+    guard let newStartTime = Calendar.current.date(byAdding: .minute, value: leadMinutes, to: runAfter) else {
         return
     }
-    guard let newEndTime = Calendar.current.date(byAdding: .minute, value: 17, to: runAfter) else {
+    guard let newEndTime = Calendar.current.date(byAdding: .minute, value: leadMinutes + durationMinutes, to: runAfter) else {
         return
     }
     let newStartComponents = Calendar.current.dateComponents([.hour, .minute], from: newStartTime)

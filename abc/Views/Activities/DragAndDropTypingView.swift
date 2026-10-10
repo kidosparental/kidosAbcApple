@@ -31,10 +31,22 @@ struct DragAndDropTypingView: View {
 
     @Environment(\.verticalSizeClass) var verticalSizeClass
 
+    @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
+    @AppStorage("points") private var points: Int = 0
+
     // MARK: - State Properties
     @State private var allLetters: [DraggableLetter] = []
     @State private var slots: [DraggableLetter?] = []
     @State private var targetWord = ""
+
+    // Hint + teaching state
+    /// Letters revealed as ghosts in the drop slots (left-to-right). Each hint
+    /// halves the points this word will earn. Resets per word.
+    @State private var revealedHints = 0
+    @State private var showHintConfirm = false
+    @State private var isTeaching = false
+    @State private var wrongAttempts = 0
+    @State private var assistSpeech = AVSpeechSynthesizer()
     
     // Stores the screen location (frame) of every slot
     @State private var dropZones: [Int: CGRect] = [:]
@@ -195,13 +207,17 @@ struct DragAndDropTypingView: View {
     // MARK: - Child Views
     
     private var dropArea: some View {
+      VStack(spacing: 16) {
+        assistBar
+
         HStack(spacing: 12) {
             ForEach(0..<slots.count, id: \.self) { index in
                 ZStack {
                     // The Visual Slot Background
                     SlotBackgroundView(
                         isHighlighted: hoveredSlotIndex == index,
-                        hasLetter: slots[index] != nil
+                        hasLetter: slots[index] != nil,
+                        isTeachingTarget: isTeaching && index == nextEmptySlotIndex
                     )
                     .background(GeometryReader { geo in
                         Color.clear.preference(
@@ -209,6 +225,13 @@ struct DragAndDropTypingView: View {
                             value: [index: geo.frame(in: .named("GameArea"))]
                         )
                     })
+
+                    // Dimmed ghost hint for empty slots the child has unlocked.
+                    if slots[index] == nil, let ghost = ghostLetter(at: index) {
+                        Text(ghost)
+                            .font(.system(size: letterSize * 0.51, weight: .bold, design: .rounded))
+                            .foregroundStyle(Color(hex: "FFCC80").opacity(0.35))
+                    }
 
                     // If there is a letter here, show it and make it draggable
                     if let letter = slots[index] {
@@ -239,6 +262,139 @@ struct DragAndDropTypingView: View {
                 .shadow(color: .black.opacity(0.3), radius: 15, x: 0, y: 8)
         )
         .offset(x: dropAreaShake)
+      }
+      .confirmationDialog(
+          "Show a letter?",
+          isPresented: $showHintConfirm,
+          titleVisibility: .visible
+      ) {
+          Button("Show a letter") { revealNextHint() }
+          Button("Cancel", role: .cancel) {}
+      } message: {
+          Text("Using a hint cuts the points you'll earn for this word in half.")
+      }
+    }
+
+    // MARK: - Assist Bar (Hint button + teaching banner)
+
+    @ViewBuilder
+    private var assistBar: some View {
+        if isTeaching {
+            Label("Let's spell it together — tap the glowing letter.", systemImage: "hand.point.up.left.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color(hex: "FFE0B2"))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(Color(hex: "4E342E").opacity(0.7)))
+        } else {
+            Button {
+                if revealedHints >= targetWord.count {
+                    revealNextHint()
+                } else {
+                    showHintConfirm = true
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "lightbulb.fill")
+                    Text("Hint")
+                        .fontWeight(.bold)
+                    Text("· earns \(potentialEarn) pts")
+                        .font(.caption)
+                        .opacity(0.9)
+                }
+                .foregroundStyle(Color(hex: "3E2723"))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(
+                    Capsule().fill(
+                        LinearGradient(
+                            colors: [Color(hex: "FFCC80"), Color(hex: "FFB74D")],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                )
+                .shadow(color: .black.opacity(0.3), radius: 6, x: 0, y: 3)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    /// Index of the first empty slot (the one teaching points at), or nil.
+    private var nextEmptySlotIndex: Int? {
+        slots.firstIndex(where: { $0 == nil })
+    }
+
+    /// Points this word will earn if solved right now, given hints used so far.
+    private var potentialEarn: Int {
+        TypingAssistConfig.earnedPoints(base: pointsPerCorrectAnswer, hints: revealedHints)
+    }
+
+    private func ghostLetter(at index: Int) -> String? {
+        guard index < targetWord.count else { return nil }
+        guard isTeaching || index < revealedHints else { return nil }
+        let char = targetWord[targetWord.index(targetWord.startIndex, offsetBy: index)]
+        return String(char)
+    }
+
+    private func revealNextHint() {
+        guard revealedHints < targetWord.count else { return }
+        revealedHints += 1
+
+        if TypingAssistConfig.bankPenaltyPerHint > 0 {
+            points = max(0, points - TypingAssistConfig.bankPenaltyPerHint)
+        }
+
+        speakLetter(targetWord[targetWord.index(targetWord.startIndex, offsetBy: revealedHints - 1)])
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    private func speakLetter(_ char: Character) {
+        if assistSpeech.isSpeaking { assistSpeech.stopSpeaking(at: .immediate) }
+        let utterance = AVSpeechUtterance(string: String(char).lowercased())
+        utterance.voice = AVSpeechSynthesisVoice(language: exercise.languageCode ?? "en-US")
+        utterance.rate = 0.4
+        utterance.pitchMultiplier = 1.1
+        utterance.volume = 1.0
+        assistSpeech.speak(utterance)
+    }
+
+    private func enterTeachingMode() {
+        guard !isTeaching else { return }
+        isTeaching = true
+        revealedHints = targetWord.count
+        // Clear the board so the child rebuilds it one correct letter at a time.
+        slots = Array(repeating: nil, count: targetWord.count)
+        for i in allLetters.indices { allLetters[i].isPlaced = false }
+        if let first = targetWord.first { speakLetter(first) }
+    }
+
+    /// In teaching mode, only the correct next letter may be placed, and it
+    /// always drops into the next empty slot. Returns true if it handled the
+    /// placement (so callers can skip the normal free-placement logic).
+    private func teachingPlace(_ letter: DraggableLetter) -> Bool {
+        guard isTeaching else { return false }
+        guard let slotIndex = nextEmptySlotIndex else { return true }
+        let expected = targetWord[targetWord.index(targetWord.startIndex, offsetBy: slotIndex)]
+
+        if letter.text == String(expected) {
+            guard let mainIndex = allLetters.firstIndex(where: { $0.id == letter.id }),
+                  !allLetters[mainIndex].isPlaced else { return true }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
+                slots[slotIndex] = allLetters[mainIndex]
+                allLetters[mainIndex].isPlaced = true
+            }
+            // Prompt the next letter, or finish.
+            if let next = nextEmptySlotIndex {
+                speakLetter(targetWord[targetWord.index(targetWord.startIndex, offsetBy: next)])
+            }
+            checkAnswer()
+        } else {
+            // Wrong letter — gentle nudge, leave the board as-is.
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        }
+        return true
     }
 
     private var dragArea: some View {
@@ -287,6 +443,9 @@ struct DragAndDropTypingView: View {
         targetWord = (exercise.answer ?? "").uppercased()
         allLetters = targetWord.map { DraggableLetter(text: String($0)) }.shuffled()
         slots = Array(repeating: nil, count: targetWord.count)
+        revealedHints = 0
+        isTeaching = false
+        wrongAttempts = 0
     }
     
     /// Track drag location to highlight slots
@@ -311,7 +470,10 @@ struct DragAndDropTypingView: View {
         // Clear hover state
         hoveredSlotIndex = nil
         currentDragLocation = nil
-        
+
+        // In teaching mode, enforce the one-correct-letter-at-a-time flow.
+        if teachingPlace(letter) { return }
+
         // Check if drop location is inside any slot rect
         if let targetIndex = dropZones.first(where: { $0.value.contains(location) })?.key {
             
@@ -357,6 +519,7 @@ struct DragAndDropTypingView: View {
 
     /// Tap-to-place: drop the letter into the first empty slot from the left.
     private func placeInLeftmostEmptySlot(letter: DraggableLetter) {
+        if teachingPlace(letter) { return }
         guard let mainIndex = allLetters.firstIndex(where: { $0.id == letter.id }) else { return }
         // Guard against rapid double-taps placing the same letter into multiple slots
         // before SwiftUI re-renders to hide it from the pool.
@@ -375,6 +538,9 @@ struct DragAndDropTypingView: View {
 
     /// Tap-to-remove: pop a placed letter back into the pool.
     private func returnLetterToPool(letter: DraggableLetter, fromSlotIndex slotIndex: Int) {
+        // During teaching the placed letters are locked in to keep the guided
+        // flow moving forward.
+        guard !isTeaching else { return }
         guard let mainIndex = allLetters.firstIndex(where: { $0.id == letter.id }) else { return }
 
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -393,7 +559,7 @@ struct DragAndDropTypingView: View {
         }
 
         if currentWord == targetWord {
-            finishCB(100)
+            finishCB(TypingAssistConfig.earnedPoints(base: pointsPerCorrectAnswer, hints: revealedHints))
         } else {
             handleWrongOrder()
         }
@@ -402,6 +568,18 @@ struct DragAndDropTypingView: View {
     /// All slots filled but the word is wrong — shake the drop area, then
     /// clear the slots and reshuffle the pool so the child can try again.
     private func handleWrongOrder() {
+        wrongAttempts += 1
+        exercise.recordIncorrectAttempt()
+
+        // Escalate to guided teaching once they've struggled enough.
+        if wrongAttempts >= TypingAssistConfig.teachAfterWrongAttempts {
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                enterTeachingMode()
+            }
+            return
+        }
+
         UINotificationFeedbackGenerator().notificationOccurred(.error)
 
         // Shake the drop area back and forth
@@ -525,7 +703,11 @@ struct LetterView: View {
 struct SlotBackgroundView: View {
     var isHighlighted: Bool = false
     var hasLetter: Bool = false
-    
+    /// The slot guided teaching is pointing the child at next.
+    var isTeachingTarget: Bool = false
+
+    @State private var teachGlow = false
+
     var body: some View {
         ZStack {
             // Background
@@ -535,7 +717,7 @@ struct SlotBackgroundView: View {
                     ? Color(hex: "81C784").opacity(0.5) // Lighter green for dark mode
                     : Color(hex: "5D4037").opacity(hasLetter ? 0.3 : 0.6)
                 )
-            
+
             // Border
             RoundedRectangle(cornerRadius: 15)
                 .strokeBorder(
@@ -544,15 +726,28 @@ struct SlotBackgroundView: View {
                     : Color(hex: "A1887F").opacity(0.6),
                     lineWidth: isHighlighted ? 3 : 2
                 )
-            
+
             // Highlight glow effect
             if isHighlighted {
                 RoundedRectangle(cornerRadius: 15)
                     .stroke(Color(hex: "81C784").opacity(0.7), lineWidth: 6)
                     .blur(radius: 4)
             }
+
+            // Teaching target glow
+            if isTeachingTarget {
+                RoundedRectangle(cornerRadius: 15)
+                    .stroke(Color(hex: "FFD54F"), lineWidth: 4)
+                    .shadow(color: Color(hex: "FFD54F").opacity(0.9), radius: teachGlow ? 12 : 4)
+                    .opacity(teachGlow ? 1.0 : 0.5)
+                    .onAppear {
+                        withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) {
+                            teachGlow = true
+                        }
+                    }
+            }
         }
-        .scaleEffect(isHighlighted ? 1.05 : 1.0)
+        .scaleEffect(isHighlighted || isTeachingTarget ? 1.05 : 1.0)
     }
 }
 

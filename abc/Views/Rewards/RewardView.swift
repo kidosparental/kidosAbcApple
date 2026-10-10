@@ -27,6 +27,7 @@ struct RewardView: View {
             id: "quick-break",
             title: "Quick Break",
             duration: "15 Minutes",
+            durationMinutes: 15,
             cost: 900,
             icon: "cup.and.saucer.fill",
             gradient: LinearGradient(
@@ -39,6 +40,7 @@ struct RewardView: View {
             id: "deep-dive",
             title: "Deep Dive",
             duration: "30 Minutes",
+            durationMinutes: 30,
             cost: 1800,
             icon: "gamecontroller.fill",
             gradient: LinearGradient(
@@ -213,7 +215,7 @@ struct RewardView: View {
         }
         
         clearAllRestrictions()
-        startMonitoring(selection: selection)
+        startMonitoring(selection: selection, durationMinutes: option.durationMinutes)
         
         // Provide success feedback
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
@@ -228,6 +230,7 @@ struct RedemptionOption: Identifiable {
     let id: String
     let title: String
     let duration: String
+    let durationMinutes: Int
     let cost: Int
     let icon: String
     let gradient: LinearGradient

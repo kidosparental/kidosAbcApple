@@ -13,6 +13,8 @@ struct AudioToLetterView: View {
     @Bindable var exercise: QuizExercise
     var finishCB: (Int) -> Void
 
+    @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
+
     @State private var speechSynthesizer = AVSpeechSynthesizer()
     @State private var shakeIndex: Int? = nil
     @State private var hasAutoSpoken = false
@@ -171,7 +173,7 @@ struct AudioToLetterView: View {
         guard !isLocked else { return }
 
         if letter == exercise.answer {
-            finishCB(100)
+            finishCB(pointsPerCorrectAnswer)
         } else {
             isLocked = true
 
