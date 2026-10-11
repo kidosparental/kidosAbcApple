@@ -105,7 +105,7 @@ struct KeyboardTypingView: View {
                 if geo.size.width > geo.size.height {
                     landscapeLayout(size: geo.size, keyboardOverlap: keyboardOverlap(for: geo))
                 } else {
-                    portraitLayout(size: geo.size, keyboardOverlap: keyboardOverlap(for: geo))
+                    portraitLayout(size: geo.size)
                 }
             }
             // Teaching banner overlaid so it never consumes layout space from
@@ -262,68 +262,38 @@ struct KeyboardTypingView: View {
         let idealSize = effectiveWidth / CGFloat(lettersPerRow)
 
         let minSize: CGFloat = 36
-        // Cap slot size more aggressively when the keyboard is up so 2-row
-        // words don't dominate the remaining vertical space.
-        let maxSize: CGFloat = keyboardHeight > 0 ? 64 : 80
+        // Landscape with the keyboard up is the only layout that still fits
+        // everything above the keyboard, so cap slot size there; portrait
+        // scrolls instead and keeps full-size slots.
+        let maxSize: CGFloat = (isLandscape && isKeyboardUp) ? 64 : 80
         letterSize = min(max(idealSize, minSize), maxSize)
     }
 
     // MARK: - Layouts
     
-    // 📱 Portrait: When the keyboard appears, reserve space for it with bottom
-    // padding (and disable SwiftUI's automatic offset) so the entire content
-    // shrinks to fit above the keyboard instead of being pushed off-screen.
-    func portraitLayout(size: CGSize, keyboardOverlap: CGFloat) -> some View {
-        let isKeyboardUp = keyboardHeight > 0
-        let availableHeight = size.height - keyboardOverlap - 32 // padding budget
+    // 📱 Portrait: fixed-size image + slots stacked top-down inside a
+    // ScrollView. The keyboard overlays the bottom instead of resizing
+    // anything — the image is always 200pt, and on small screens / long words
+    // the content can be scrolled up manually to uncover the slots.
+    func portraitLayout(size: CGSize) -> some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                // Image with speaker button
+                VStack(spacing: 8) {
+                    KidosImage(exercise: exercise, questionFormat: exercise.questionFormat)
+                        .frame(maxHeight: 200)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
+                }
+                .padding(.horizontal)
+                .padding(.top, 20)
 
-        return VStack(spacing: 12) {
-            KidosImage(exercise: exercise, questionFormat: exercise.questionFormat)
-                .frame(maxHeight: imageHeight(for: availableHeight, keyboardUp: isKeyboardUp))
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-                .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
-
-            Spacer(minLength: 0)
-
-            typingArea
+                typingArea
+                    .padding(.bottom, 20)
+            }
         }
-        .padding(.horizontal)
-        .padding(.top, 16)
-        .padding(.bottom, 12 + keyboardOverlap)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(.easeOut(duration: 0.25), value: keyboardHeight)
         .ignoresSafeArea(.keyboard, edges: .bottom)
-    }
-
-    /// Width of the letter-slot container: longest row of slots plus the
-    /// inter-letter spacing and the container's own padding. The word images
-    /// are square, so capping the image height at this width makes the image
-    /// card line up with the box below it.
-    private var slotsBoxWidth: CGFloat {
-        let lettersPerRow = CGFloat(max(1, letterRows.map { $0.count }.max() ?? 1))
-        return lettersPerRow * letterSize + (lettersPerRow - 1) * 12 + 32
-    }
-
-    /// Estimated height of `typingArea` (slot rows + container padding + the
-    /// VStack spacing above it) — what's left of the available height after
-    /// this goes to the image.
-    private var typingAreaHeightEstimate: CGFloat {
-        let rows = CGFloat(letterRows.count)
-        return rows * letterSize * 1.14 + (rows - 1) * 10 + 32 + 12
-    }
-
-    private func imageHeight(for availableHeight: CGFloat, keyboardUp: Bool) -> CGFloat {
-        let remaining = max(0, availableHeight - typingAreaHeightEstimate)
-        // Grow the image until its card is as wide as the letter-slot box,
-        // but never squeeze the slots off-screen.
-        let cap = min(remaining, slotsBoxWidth)
-        if keyboardUp {
-            // Enforce a minimum so the image doesn't vanish when vertical
-            // space is very tight (e.g. iPhone landscape with the keyboard up).
-            return max(100, cap)
-        } else {
-            return cap
-        }
     }
     
     // 📺 Landscape: Image Left, Interactive Elements Right.
