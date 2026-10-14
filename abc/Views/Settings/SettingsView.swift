@@ -131,23 +131,20 @@ struct SettingsView: View {
                     Text("Game Difficulty")
                 }
 
-                Picker(selection: $spellingInputRaw) {
-                    ForEach(SpellingInput.allCases) { input in
-                        Label(input.title, systemImage: input.icon)
-                            .tag(input.rawValue)
-                    }
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: spellingInput.icon)
-                            .foregroundStyle(.orange)
-                            .frame(width: 24)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Spelling Input")
-                            Text(spellingInput.caption)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Picker(selection: $spellingInputRaw) {
+                        ForEach(SpellingInput.allCases) { input in
+                            Label(input.title, systemImage: input.icon)
+                                .tag(input.rawValue)
                         }
+                    } label: {
+                        Text("Spelling Input")
                     }
+
+                    Text(spellingInput.caption)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             } header: {
                 Text("Game Type")
