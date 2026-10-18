@@ -27,7 +27,7 @@ struct DropZonePreferenceKey: PreferenceKey {
 // MARK: - Main View
 struct DragAndDropTypingView: View {
     @Bindable var exercise: QuizExercise
-    var finishCB: (Int) -> Void
+    var finishCB: (ActivityOutcome) -> Void
 
     @Environment(\.verticalSizeClass) var verticalSizeClass
 
@@ -593,7 +593,12 @@ struct DragAndDropTypingView: View {
         }
 
         if currentWord == targetWord {
-            finishCB(TypingAssistConfig.earnedPoints(base: pointsPerCorrectAnswer, hints: hintPresses))
+            finishCB(ActivityOutcome(
+                score: TypingAssistConfig.earnedPoints(base: pointsPerCorrectAnswer, hints: hintPresses),
+                hintPresses: hintPresses,
+                wrongAttempts: wrongAttempts,
+                usedTeaching: isTeaching
+            ))
         } else {
             handleWrongOrder()
         }

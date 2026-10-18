@@ -149,7 +149,7 @@ struct SettingsView: View {
             } header: {
                 Text("Game Type")
             } footer: {
-                Text("Easy = listen & pick a letter. Medium = pick the matching picture. Hard = spell the word with the chosen input — drag & drop (easier), keyboard (harder), or a mix of both.")
+                Text("Auto picks the right exercise for your child and brings back tricky words. Easy = listen & pick a letter. Medium = pick the matching picture. Hard = spell the word with the chosen input — drag & drop (easier), keyboard (harder), or a mix of both.")
             }
 
             ForEach(modulesByGroup, id: \.0) { group, modules in
@@ -414,7 +414,7 @@ struct SettingsView: View {
         case .easy: titleSuffix = " — Easy"
         case .medium: titleSuffix = " — Medium"
         case .hard: titleSuffix = " — Hard"
-        case .all: titleSuffix = ""
+        case .all, .auto: titleSuffix = ""
         }
 
         let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map { String($0) }
@@ -517,7 +517,7 @@ struct SettingsView: View {
                     addedExercises += 1
                 }
 
-            case .all:
+            case .all, .auto:
                 break
             }
         }

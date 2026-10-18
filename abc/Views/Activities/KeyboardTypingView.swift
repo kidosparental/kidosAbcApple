@@ -43,7 +43,7 @@ enum TypingAssistConfig {
 // MARK: - Main View
 struct KeyboardTypingView: View {
     @Bindable var exercise: QuizExercise
-    var finishCB: (Int) -> Void
+    var finishCB: (ActivityOutcome) -> Void
 
     @Environment(\.verticalSizeClass) var verticalSizeClass
 
@@ -631,7 +631,12 @@ struct KeyboardTypingView: View {
             // Tell any other view in the hierarchy that an activity just
             // succeeded so they can drop their own keyboards.
             NotificationCenter.default.post(name: .activityDidSucceed, object: nil)
-            finishCB(TypingAssistConfig.earnedPoints(base: pointsPerCorrectAnswer, hints: hintPresses))
+            finishCB(ActivityOutcome(
+                score: TypingAssistConfig.earnedPoints(base: pointsPerCorrectAnswer, hints: hintPresses),
+                hintPresses: hintPresses,
+                wrongAttempts: wrongAttempts,
+                usedTeaching: isTeaching
+            ))
         } else {
             // Wrong answer - shake animation
             wrongAttempts += 1

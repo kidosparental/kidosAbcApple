@@ -11,7 +11,9 @@ import AudioToolbox
 
 struct AudioToLetterView: View {
     @Bindable var exercise: QuizExercise
-    var finishCB: (Int) -> Void
+    var finishCB: (ActivityOutcome) -> Void
+    /// Wrong letter taps on this word, reported to the adaptive engine.
+    @State private var wrongTaps = 0
 
     @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
 
@@ -173,8 +175,9 @@ struct AudioToLetterView: View {
         guard !isLocked else { return }
 
         if letter == exercise.answer {
-            finishCB(pointsPerCorrectAnswer)
+            finishCB(ActivityOutcome(score: pointsPerCorrectAnswer, wrongAttempts: wrongTaps))
         } else {
+            wrongTaps += 1
             isLocked = true
 
             // Buzz the phone — error haptic + system vibrate for a stronger

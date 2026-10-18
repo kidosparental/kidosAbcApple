@@ -71,6 +71,13 @@ struct MainView: View {
     /// Mix mode's coin flip for the current word — re-rolled per new exercise
     /// (but kept on "Try Again" so the retry uses the same input style).
     @State private var mixUsesDrag: Bool = false
+    /// Session history for the adaptive engine (Auto difficulty).
+    @State private var sessionSignals = SessionSignals()
+
+    /// Auto difficulty is active (restricted practice always uses its own set).
+    private var isAutoMode: Bool {
+        selectedDifficulty == .auto && restrictedModule == nil
+    }
 
     private var spellingInput: SpellingInput {
         SpellingInput(rawValue: spellingInputRaw) ?? .keyboard
@@ -226,19 +233,32 @@ extension MainView {
                             .foregroundStyle(SleepTheme.textSecondary)
                             .lineLimit(1)
 
-                        Text("Module \(currentModuleIndex + 1)/\(activeModules.count)")
-                            .font(.caption2)
-                            .fontWeight(.bold)
-                            .foregroundStyle(SleepTheme.textPrimary)
+                        if isAutoMode {
+                            Label("Auto", systemImage: "wand.and.stars")
+                                .font(.caption2)
+                                .fontWeight(.bold)
+                                .foregroundStyle(SleepTheme.textPrimary)
+                        } else {
+                            Text("Module \(currentModuleIndex + 1)/\(activeModules.count)")
+                                .font(.caption2)
+                                .fontWeight(.bold)
+                                .foregroundStyle(SleepTheme.textPrimary)
+                        }
                     }
-                    
-                    // Progress bar
+
+                    // Progress bar. Auto mode shows overall mastery (a bar
+                    // that only ever grows — momentum, not pressure); fixed
+                    // difficulties show the current module's completion.
                     if currentExercise != nil {
-                        let filtered = currentModule.exercises.filter { matchesGameSettings($0) }
-                        let completed = filtered.filter { isExerciseCompleted($0) }.count
+                        let filtered = isAutoMode
+                            ? activeModules.flatMap { $0.exercises }
+                            : currentModule.exercises.filter { matchesGameSettings($0) }
+                        let completed = isAutoMode
+                            ? filtered.filter { $0.consecutiveCorrect >= 2 && $0.lastHintCount <= 1 }.count
+                            : filtered.filter { isExerciseCompleted($0) }.count
                         let total = filtered.count
                         let progress = total > 0 ? Double(completed) / Double(total) : 0
-                        
+
                         HStack(spacing: 4) {
                             GeometryReader { geo in
                                 ZStack(alignment: .leading) {
@@ -351,21 +371,21 @@ extension MainView {
                         // setting picks the input style at render time
                         // regardless of how the exercise was stored.
                         if useDragForCurrentExercise {
-                            DragAndDropTypingView(exercise: exercise) { score in
-                                handleActivityCompletion(score: score)
+                            DragAndDropTypingView(exercise: exercise) { outcome in
+                                handleActivityCompletion(outcome)
                             }
                         } else {
-                            KeyboardTypingView(exercise: exercise) { score in
-                                handleActivityCompletion(score: score)
+                            KeyboardTypingView(exercise: exercise) { outcome in
+                                handleActivityCompletion(outcome)
                             }
                         }
                     case .audioToLetter:
-                        AudioToLetterView(exercise: exercise) { score in
-                            handleActivityCompletion(score: score)
+                        AudioToLetterView(exercise: exercise) { outcome in
+                            handleActivityCompletion(outcome)
                         }
                     case .wordToPicture:
-                        WordToPictureView(exercise: exercise) { score in
-                            handleActivityCompletion(score: score)
+                        WordToPictureView(exercise: exercise) { outcome in
+                            handleActivityCompletion(outcome)
                         }
                     }
                 }
@@ -546,11 +566,20 @@ extension MainView {
 // MARK: - Logic
 extension MainView {
     
-    func handleActivityCompletion(score: Int) {
+    func handleActivityCompletion(_ outcome: ActivityOutcome) {
+        let score = outcome.score
         scoreForActivity = score
 
         // Record the attempt in the exercise
         if let exercise = currentExercise {
+            // Feed the adaptive engine: how clean was this solve, and did
+            // this session just get rough?
+            exercise.lastHintCount = outcome.hintPresses
+            sessionSignals.recordCompletion(
+                answer: exercise.answer ?? "",
+                wasStruggle: outcome.wasStruggle
+            )
+
             if score > 0 {
                 exercise.recordCorrectAttempt()
                 let generator = UINotificationFeedbackGenerator()
@@ -583,6 +612,11 @@ extension MainView {
     }
 
     func generateNewActivity() {
+        if isAutoMode {
+            generateAutoActivity()
+            return
+        }
+
         let pool = activeModules
         guard !pool.isEmpty else {
             currentExercise = nil
@@ -634,6 +668,63 @@ extension MainView {
         }
     }
     
+    /// Auto mode: let the adaptive engine pick the next exercise. The engine
+    /// never reaches a terminal "all done" state — when everything is
+    /// mastered it recycles old words as gentle review.
+    private func generateAutoActivity() {
+        // Flatten every exercise with a usable answer, remembering where each
+        // one came from so the pick maps back to a model + HUD module index.
+        var flat: [(exercise: QuizExercise, moduleIndex: Int)] = []
+        var snapshots: [ExerciseSnapshot] = []
+        for (moduleIndex, module) in activeModules.enumerated() {
+            for (position, exercise) in module.exercises.enumerated() {
+                guard let answer = exercise.answer, !answer.isEmpty else { continue }
+                snapshots.append(ExerciseSnapshot(
+                    index: flat.count,
+                    answer: answer,
+                    type: exercise.questionFormat.exerciseTypeRaw,
+                    moduleOrder: module.order,
+                    positionInModule: position,
+                    correctAttempts: exercise.correctAttempts,
+                    incorrectAttempts: exercise.incorrectAttempts,
+                    consecutiveCorrect: exercise.consecutiveCorrect,
+                    lastHintCount: exercise.lastHintCount,
+                    lastAttemptAt: exercise.lastAttemptAt
+                ))
+                flat.append((exercise, moduleIndex))
+            }
+        }
+
+        var rng = SystemRandomNumberGenerator()
+        guard let decision = AdaptiveEngine.nextExercise(
+            from: snapshots, signals: sessionSignals, now: Date(), rng: &rng
+        ) else {
+            currentExercise = nil
+            scoreForActivity = nil
+            return
+        }
+
+        let picked = flat[decision.index]
+        // A confidence word means the rough patch was acknowledged — start
+        // counting struggles fresh so the guard doesn't fire forever.
+        if decision.reason == .confidence {
+            sessionSignals.recentStruggles.removeAll()
+        }
+        sessionSignals.recordServe(
+            answer: picked.exercise.answer ?? "",
+            type: picked.exercise.questionFormat.exerciseTypeRaw
+        )
+
+        withAnimation {
+            scoreForActivity = nil
+            currentModuleIndex = picked.moduleIndex
+            currentExercise = picked.exercise
+            childID = UUID()
+            isTeachingActive = false
+            mixUsesDrag = Bool.random()
+        }
+    }
+
     /// True when the active modules contain at least one exercise matching the
     /// current game settings — completed or not. When false, the "completed"
     /// celebration would be misleading (there was never anything to play), so
@@ -676,7 +767,13 @@ extension MainView {
         for exercise in toReset {
             exercise.correctAttempts = 0
             exercise.incorrectAttempts = 0
+            exercise.lastAttemptAt = nil
+            exercise.lastCorrectAt = nil
+            exercise.lastHintCount = 0
+            exercise.consecutiveCorrect = 0
+            exercise.teachingCount = 0
         }
+        sessionSignals = SessionSignals()
         currentModuleIndex = 0
         generateNewActivity()
     }

@@ -9,6 +9,9 @@ import Foundation
 import SwiftData
 
 enum PlayDifficulty: String, CaseIterable, Identifiable {
+    /// Adaptive mode — the engine picks the exercise type and word size
+    /// based on the child's mastery instead of a fixed difficulty.
+    case auto
     case all
     case easy
     case medium
@@ -18,6 +21,7 @@ enum PlayDifficulty: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .auto: return "Auto"
         case .all: return "All"
         case .easy: return "Easy"
         case .medium: return "Medium"
@@ -27,6 +31,7 @@ enum PlayDifficulty: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
+        case .auto: return "wand.and.stars"
         case .all: return "shuffle"
         case .easy: return "hand.thumbsup.fill"
         case .medium: return "star.fill"
@@ -36,11 +41,25 @@ enum PlayDifficulty: String, CaseIterable, Identifiable {
 
     func includes(_ type: ExerciseType) -> Bool {
         switch self {
-        case .all: return true
+        case .auto, .all: return true
         case .easy: return type == .audioToLetter
         case .medium: return type == .wordToPicture
         case .hard: return type == .keyboard || type == .dragAndDrop
         }
+    }
+}
+
+/// How a finished exercise went, reported by the activity views so the
+/// adaptive engine can tell a clean solve from a struggle.
+struct ActivityOutcome {
+    var score: Int
+    var hintPresses: Int = 0
+    var wrongAttempts: Int = 0
+    var usedTeaching: Bool = false
+
+    /// A solve that should count as "the child struggled with this word".
+    var wasStruggle: Bool {
+        wrongAttempts >= 2 || hintPresses >= 2 || usedTeaching
     }
 }
 
@@ -125,8 +144,19 @@ final class QuizExercise {
     // Statistics tracking
     var correctAttempts: Int = 0
     var incorrectAttempts: Int = 0
-    
-    
+
+    // Adaptive-engine signals. All defaulted/optional so existing stores
+    // lightweight-migrate without a schema version bump.
+    var lastAttemptAt: Date? = nil
+    var lastCorrectAt: Date? = nil
+    /// Hints used on the most recent solve (0 = clean solve).
+    var lastHintCount: Int = 0
+    /// Correct solves in a row; reset when the word is missed.
+    var consecutiveCorrect: Int = 0
+    /// Times guided teaching fired for this word (feeds the mini-lesson escalation later).
+    var teachingCount: Int = 0
+
+
     // Computed properties for statistics
     var totalAttempts: Int {
         correctAttempts + incorrectAttempts
@@ -156,9 +186,15 @@ final class QuizExercise {
     // Methods to record attempts
     func recordCorrectAttempt() {
         correctAttempts += 1
+        consecutiveCorrect += 1
+        let now = Date()
+        lastAttemptAt = now
+        lastCorrectAt = now
     }
-    
+
     func recordIncorrectAttempt() {
         incorrectAttempts += 1
+        consecutiveCorrect = 0
+        lastAttemptAt = Date()
     }
 }

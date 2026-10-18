@@ -10,7 +10,9 @@ import AudioToolbox
 
 struct WordToPictureView: View {
     @Bindable var exercise: QuizExercise
-    var finishCB: (Int) -> Void
+    var finishCB: (ActivityOutcome) -> Void
+    /// Wrong picture taps on this word, reported to the adaptive engine.
+    @State private var wrongTaps = 0
 
     @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
 
@@ -137,8 +139,9 @@ struct WordToPictureView: View {
         guard !isLocked else { return }
 
         if asset == exercise.questionAssetImg {
-            finishCB(pointsPerCorrectAnswer)
+            finishCB(ActivityOutcome(score: pointsPerCorrectAnswer, wrongAttempts: wrongTaps))
         } else {
+            wrongTaps += 1
             isLocked = true
 
             // Buzz: error haptic + system vibrate
