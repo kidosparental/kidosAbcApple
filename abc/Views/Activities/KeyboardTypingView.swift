@@ -81,6 +81,9 @@ struct KeyboardTypingView: View {
     @State private var isTeaching = false
     /// Speaks hint/teaching letters aloud.
     @State private var assistSpeech = AVSpeechSynthesizer()
+    /// Auto-plays the word once when the exercise appears (like Easy mode).
+    @State private var hasAutoSpoken = false
+    @AppStorage("showSpeakerGlobal") private var showSpeakerGlobal: Bool = true
     
     // Adaptive sizing
     @State private var letterSize: CGFloat = 70
@@ -115,6 +118,7 @@ struct KeyboardTypingView: View {
             .onAppear {
                 setupGame()
                 calculateLetterSize(for: geo.size)
+                autoSpeakWord()
             }
             .onChange(of: geo.size) { oldSize, newSize in
                 calculateLetterSize(for: newSize)
@@ -517,6 +521,24 @@ struct KeyboardTypingView: View {
         utterance.pitchMultiplier = 1.1
         utterance.volume = 1.0
         assistSpeech.speak(utterance)
+    }
+
+    /// Speak the whole word once when a new exercise appears, like Easy mode's
+    /// auto-play. Gated by the Show Speaker Button setting so parents who hide
+    /// the speaker (to make spelling harder) don't get the word read aloud.
+    private func autoSpeakWord() {
+        guard showSpeakerGlobal, !hasAutoSpoken,
+              let answer = exercise.answer, !answer.isEmpty else { return }
+        hasAutoSpoken = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            if assistSpeech.isSpeaking { assistSpeech.stopSpeaking(at: .immediate) }
+            let utterance = AVSpeechUtterance(string: answer.lowercased())
+            utterance.voice = AVSpeechSynthesisVoice(language: exercise.languageCode ?? "en-US")
+            utterance.rate = 0.4
+            utterance.pitchMultiplier = 1.1
+            utterance.volume = 1.0
+            assistSpeech.speak(utterance)
+        }
     }
 
     private func enterTeachingMode() {
