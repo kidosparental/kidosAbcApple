@@ -232,16 +232,15 @@ struct SettingsView: View {
         } message: {
             Text(generationMessage)
         }
-        .confirmationDialog(
+        .alert(
             "Clear all modules in this group?",
             isPresented: Binding(
                 get: { groupPendingClear != nil },
                 set: { if !$0 { groupPendingClear = nil } }
             ),
-            titleVisibility: .visible,
             presenting: groupPendingClear
         ) { group in
-            Button("Clear \(group.title) Modules", role: .destructive) {
+            Button("Clear", role: .destructive) {
                 clearGroup(group)
             }
             Button("Cancel", role: .cancel) { }

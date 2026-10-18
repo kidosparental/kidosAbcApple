@@ -247,17 +247,11 @@ struct AddExerciseView: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Exercise Type", selection: $exerciseType) {
-                        ForEach(ExerciseType.allCases, id: \.self) { type in
-                            Label(type.rawValue, systemImage: type.icon)
-                                .tag(type)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+                    ExerciseTypeGrid(selection: $exerciseType)
                 } header: {
                     Text("Type")
                 }
-                
+
                 Section {
                     Picker("Image Source", selection: $imageSource) {
                         Label("Asset Catalog", systemImage: "photo.stack")
@@ -271,7 +265,7 @@ struct AddExerciseView: View {
                 } header: {
                     Text("Question Image")
                 }
-                
+
                 Section {
                     switch imageSource {
                     case .asset:
@@ -472,13 +466,7 @@ struct EditExerciseView: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Exercise Type", selection: $exerciseType) {
-                        ForEach(ExerciseType.allCases, id: \.self) { type in
-                            Label(type.rawValue, systemImage: type.icon)
-                                .tag(type)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+                    ExerciseTypeGrid(selection: $exerciseType)
                 } header: {
                     Text("Type")
                 }
@@ -748,6 +736,46 @@ struct AssetImagePreview: View {
             }
             .padding(.vertical, 4)
         }
+    }
+}
+
+// MARK: - Exercise Type Grid
+/// 2×2 grid replacement for the segmented type picker — the four type names
+/// are too long to fit side by side on a phone without truncating.
+struct ExerciseTypeGrid: View {
+    @Binding var selection: ExerciseType
+
+    private let columns = [GridItem(.flexible()), GridItem(.flexible())]
+
+    var body: some View {
+        LazyVGrid(columns: columns, spacing: 8) {
+            ForEach(ExerciseType.allCases, id: \.self) { type in
+                Button {
+                    selection = type
+                } label: {
+                    VStack(spacing: 6) {
+                        Image(systemName: type.icon)
+                            .font(.title3)
+                        Text(type.rawValue)
+                            .font(.caption.weight(.semibold))
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(selection == type ? Color.accentColor.opacity(0.18) : Color(.tertiarySystemFill))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(selection == type ? Color.accentColor : .clear, lineWidth: 2)
+                    )
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(selection == type ? Color.accentColor : .primary)
+            }
+        }
+        .padding(.vertical, 4)
     }
 }
 

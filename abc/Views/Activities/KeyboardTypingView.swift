@@ -438,11 +438,7 @@ struct KeyboardTypingView: View {
                 isTextFieldFocused = true
             }
         }
-        .confirmationDialog(
-            "Show a letter?",
-            isPresented: $showHintConfirm,
-            titleVisibility: .visible
-        ) {
+        .alert("Show a letter?", isPresented: $showHintConfirm) {
             Button("Show a letter") { revealNextHint() }
             Button("Cancel", role: .cancel) {}
         } message: {

@@ -374,16 +374,19 @@ extension MainView {
             } else {
                 // Empty State
                 VStack(spacing: 15) {
-                    if activeModules.isEmpty {
+                    if activeModules.isEmpty || !hasAnyMatchingExercises {
                         Image(systemName: "books.vertical.fill")
                             .font(.system(size: 50))
                             .foregroundStyle(SleepTheme.textSecondary)
                         Text("No exercises ready yet.")
                             .font(.headline)
                             .foregroundStyle(SleepTheme.textPrimary)
-                        Text("Add some exercises in Settings.")
+                        Text(activeModules.isEmpty
+                             ? "Add some exercises in Settings."
+                             : "Your modules have no exercises for the current game difficulty. Add exercises or change the difficulty in Settings.")
                             .font(.caption)
                             .foregroundStyle(SleepTheme.textSecondary)
+                            .multilineTextAlignment(.center)
                     } else if currentModuleIndex >= activeModules.count {
                         // All modules completed!
                         Image(systemName: "star.circle.fill")
@@ -583,6 +586,7 @@ extension MainView {
         let pool = activeModules
         guard !pool.isEmpty else {
             currentExercise = nil
+            scoreForActivity = nil
             return
         }
 
@@ -600,11 +604,13 @@ extension MainView {
         if !foundModule {
             currentModuleIndex = pool.count
             currentExercise = nil
+            scoreForActivity = nil
             return
         }
 
         guard currentModuleIndex < pool.count else {
             currentExercise = nil
+            scoreForActivity = nil
             return
         }
 
@@ -624,9 +630,20 @@ extension MainView {
             }
         } else {
             currentExercise = nil
+            scoreForActivity = nil
         }
     }
     
+    /// True when the active modules contain at least one exercise matching the
+    /// current game settings — completed or not. When false, the "completed"
+    /// celebration would be misleading (there was never anything to play), so
+    /// the empty state shows instead.
+    private var hasAnyMatchingExercises: Bool {
+        activeModules.contains { module in
+            module.exercises.contains { matchesGameSettings($0) }
+        }
+    }
+
     // Helper to check if a module has incomplete exercises matching current game settings
     private func hasIncompleteExercises(in module: QuizModule) -> Bool {
         return module.exercises.contains {
