@@ -1,0 +1,145 @@
+//
+//  AIWordSetsSection.swift
+//  abc
+//
+//  Settings UI for on-device AI word-set generation: make a new set,
+//  choose whether new sets need review, and approve/delete pending ones.
+//  Renders nothing when Apple Intelligence is unavailable.
+//
+
+import SwiftUI
+import SwiftData
+
+@available(iOS 26.0, *)
+struct AIWordSetsSection: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \QuizModule.order) private var quizModules: [QuizModule]
+
+    @AppStorage("reviewAIModules") private var reviewAIModules = true
+    @AppStorage("selectedLanguageForGuessing") private var selectedLanguageForGuessing: String = "en-US"
+
+    @State private var theme = ""
+    @State private var isGenerating = false
+    @State private var resultMessage = ""
+    @State private var showResultAlert = false
+    // Availability can change at runtime (e.g. model still downloading), so
+    // re-check whenever the section appears instead of caching it.
+    @State private var isModelAvailable = false
+
+    private var pendingModules: [QuizModule] {
+        quizModules.filter { $0.generatedByAI && !$0.isApproved }
+    }
+
+    var body: some View {
+        Group {
+            if isModelAvailable {
+                Section {
+                    TextField("Theme (optional) — e.g. ocean, space", text: $theme)
+                        .autocorrectionDisabled()
+
+                    Button {
+                        generateSet()
+                    } label: {
+                        HStack {
+                            if isGenerating {
+                                ProgressView()
+                                Text("Making a word set…")
+                            } else {
+                                Label("Make a New Word Set", systemImage: "sparkles")
+                            }
+                        }
+                    }
+                    .disabled(isGenerating)
+
+                    Toggle("Review new sets first", isOn: $reviewAIModules)
+                } header: {
+                    Text("AI Word Sets")
+                } footer: {
+                    Text("Made on this device with Apple Intelligence, using words at your child's current level. With review on, new sets wait below until you approve them.")
+                }
+
+                if !pendingModules.isEmpty {
+                    Section {
+                        ForEach(pendingModules) { module in
+                            pendingRow(module)
+                        }
+                    } header: {
+                        Text("Waiting for Review")
+                    }
+                }
+            }
+        }
+        .onAppear { isModelAvailable = ModuleGenerator.isAvailable }
+        .alert("AI Word Sets", isPresented: $showResultAlert) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(resultMessage)
+        }
+    }
+
+    @ViewBuilder
+    private func pendingRow(_ module: QuizModule) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(module.title)
+                .font(.body.weight(.semibold))
+            Text(wordList(module))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                Button {
+                    module.isApproved = true
+                } label: {
+                    Label("Approve", systemImage: "checkmark")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+
+                Button(role: .destructive) {
+                    modelContext.delete(module)
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+            .buttonStyle(.borderless)
+        }
+        .padding(.vertical, 4)
+    }
+
+    /// The set's distinct words in exercise order (each word has two
+    /// exercises, so dedupe for display).
+    private func wordList(_ module: QuizModule) -> String {
+        var seen = Set<String>()
+        var words: [String] = []
+        for exercise in module.exercises {
+            if let answer = exercise.answer?.lowercased(), seen.insert(answer).inserted {
+                words.append(answer)
+            }
+        }
+        return words.joined(separator: ", ")
+    }
+
+    private func generateSet() {
+        isGenerating = true
+        let requestedTheme = theme
+        Task {
+            do {
+                let module = try await ModuleGenerator.generateWordSet(
+                    theme: requestedTheme,
+                    modules: quizModules,
+                    languageCode: selectedLanguageForGuessing,
+                    approved: !reviewAIModules,
+                    in: modelContext
+                )
+                resultMessage = reviewAIModules
+                    ? "\"\(module.title)\" is ready for your review below."
+                    : "\"\(module.title)\" was added and is ready to play."
+            } catch {
+                resultMessage = error.localizedDescription
+            }
+            isGenerating = false
+            showResultAlert = true
+        }
+    }
+}

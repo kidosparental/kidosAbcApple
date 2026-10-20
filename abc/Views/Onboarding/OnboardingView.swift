@@ -23,6 +23,7 @@ struct OnboardingView: View {
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage("selectedLanguageForGuessing") private var selectedLanguageForGuessing: String = "en-US"
     @AppStorage("userDifficulty") private var userDifficulty: String = "medium"
+    @AppStorage("reviewAIModules") private var reviewAIModules = true
     
     @State private var currentStep = 1
     @State private var questionFormat: QuestionFormat = QuestionFormat(showPicture: true, showSpeaker: false, exerciseTypeRaw: .keyboard)
@@ -724,6 +725,36 @@ struct OnboardingView: View {
                             .foregroundColor(.gray)
                     }
                     .padding(.horizontal)
+
+                    // AI word-set review preference — asked once, changeable
+                    // later in Settings. Only shown when Apple Intelligence
+                    // is available on this device.
+                    if #available(iOS 26.0, *) {
+                        if ModuleGenerator.isAvailable {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("AI Word Sets")
+                                    .font(.headline)
+                                    .foregroundColor(.white)
+
+                                Toggle(isOn: $reviewAIModules) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text("Review new word sets first")
+                                            .foregroundColor(.white)
+                                        Text("The app can make fresh word sets at your child's level. With this on, new sets wait for your approval in Settings.")
+                                            .font(.caption)
+                                            .foregroundColor(.gray)
+                                    }
+                                }
+                                .tint(.blue)
+                                .padding()
+                                .background(
+                                    RoundedRectangle(cornerRadius: 12)
+                                        .fill(Color(red: 0.18, green: 0.18, blue: 0.20))
+                                )
+                            }
+                            .padding(.horizontal)
+                        }
+                    }
                 }
             }
             

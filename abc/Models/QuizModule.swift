@@ -25,6 +25,16 @@ class QuizModule {
     /// but the main activity loop skips it.
     var includeInLessons: Bool = true
 
+    /// False while an AI-generated module waits for parent review. Unapproved
+    /// modules are invisible to the main activity loop.
+    var isApproved: Bool = true
+
+    /// True for modules created by the on-device word-set generator.
+    var generatedByAI: Bool = false
+
+    /// When the module was created (only set for AI-generated modules).
+    var createdAt: Date? = nil
+
     @Relationship(deleteRule: .cascade, inverse: \QuizExercise.module)
     var exercises: [QuizExercise] = []
 

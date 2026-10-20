@@ -125,10 +125,19 @@ struct WordToPictureView: View {
         ZStack {
             RoundedRectangle(cornerRadius: 16)
                 .fill(Color.white)
-            Image(asset)
-                .resizable()
-                .scaledToFit()
-                .padding(10)
+            if let emoji = EmojiVocabulary.emoji(fromPicture: asset) {
+                // "emoji:🦊" sentinel option — render the emoji as the picture.
+                Text(emoji)
+                    .font(.system(size: 80))
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+                    .padding(10)
+            } else {
+                Image(asset)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(10)
+            }
         }
         .frame(maxWidth: .infinity)
         .frame(height: 140)

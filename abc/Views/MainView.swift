@@ -19,6 +19,8 @@ struct MainView: View {
     @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
     @AppStorage("gameDifficulty") private var gameDifficulty: String = PlayDifficulty.auto.rawValue
     @AppStorage("spellingInput") private var spellingInputRaw: String = SpellingInput.migratedDefault
+    @AppStorage("reviewAIModules") private var reviewAIModules = true
+    @AppStorage("selectedLanguageForGuessing") private var selectedLanguageForGuessing: String = "en-US"
 
     /// When set, the activity loop only picks exercises from this module and
     /// ignores the global difficulty/drag-mode settings. Used by the
@@ -51,7 +53,7 @@ struct MainView: View {
     /// restricted module or all lesson-enabled modules in display order.
     private var activeModules: [QuizModule] {
         if let restrictedModule { return [restrictedModule] }
-        return modules.filter { $0.includeInLessons }
+        return modules.filter { $0.includeInLessons && $0.isApproved }
     }
 
     // MARK: - View State
@@ -73,6 +75,9 @@ struct MainView: View {
     @State private var mixUsesDrag: Bool = false
     /// Session history for the adaptive engine (Auto difficulty).
     @State private var sessionSignals = SessionSignals()
+    /// Auto mode tops up content with one background AI generation per
+    /// session at most, whether or not it succeeds.
+    @State private var didAttemptAutoGeneration = false
 
     /// Auto difficulty is active (restricted practice always uses its own set).
     private var isAutoMode: Bool {
@@ -695,6 +700,8 @@ extension MainView {
             }
         }
 
+        maybePregenerateWordSet(snapshots: snapshots)
+
         var rng = SystemRandomNumberGenerator()
         guard let decision = AdaptiveEngine.nextExercise(
             from: snapshots, signals: sessionSignals, now: Date(), rng: &rng
@@ -722,6 +729,32 @@ extension MainView {
             childID = UUID()
             isTeachingActive = false
             mixUsesDrag = Bool.random()
+        }
+    }
+
+    /// Auto mode keeps content ahead of the child: when fewer than 10
+    /// unmastered exercises remain, quietly make one AI word set in the
+    /// background (pending parent review unless review is off). At most one
+    /// attempt per session, and never blocks play.
+    private func maybePregenerateWordSet(snapshots: [ExerciseSnapshot]) {
+        guard !didAttemptAutoGeneration else { return }
+        guard snapshots.filter({ !$0.isMastered }).count < 10 else { return }
+        if #available(iOS 26.0, *) {
+            guard ModuleGenerator.isAvailable else { return }
+            didAttemptAutoGeneration = true
+            let language = selectedLanguageForGuessing
+            let approved = !reviewAIModules
+            let allModules = modules
+            Task {
+                // Best-effort: a failure just means no new set this session.
+                try? await ModuleGenerator.generateWordSet(
+                    theme: nil,
+                    modules: allModules,
+                    languageCode: language,
+                    approved: approved,
+                    in: modelContext
+                )
+            }
         }
     }
 

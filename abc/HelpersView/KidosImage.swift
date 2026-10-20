@@ -41,7 +41,16 @@ struct KidosImage: View {
         ZStack(alignment: .topTrailing) {
             if showPictureGlobal {
                 Group {
-                    if let data = imageData {
+                    if let emoji = assetName.flatMap(EmojiVocabulary.emoji(fromPicture:)) {
+                        // "emoji:🦊" sentinel — render the emoji in the same
+                        // rounded white frame a real picture would get.
+                        Text(emoji)
+                            .font(.system(size: 140))
+                            .minimumScaleFactor(0.25)
+                            .lineLimit(1)
+                            .padding(24)
+                            .background(Color.white)
+                    } else if let data = imageData {
 #if canImport(UIKit)
                         Image(uiImage: UIImage(data: data)!)
                             .resizable()
@@ -71,7 +80,7 @@ struct KidosImage: View {
             }
         }
         .onAppear {
-            if let assetName = assetName {
+            if let assetName = assetName, EmojiVocabulary.emoji(fromPicture: assetName) == nil {
                 loadImageData(from: assetName)
             }
         }

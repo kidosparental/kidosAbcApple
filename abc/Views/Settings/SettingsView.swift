@@ -53,7 +53,10 @@ struct SettingsView: View {
     @FocusState private var pointsFieldFocused: Bool
 
     private var modulesByGroup: [(ModuleGroup, [QuizModule])] {
-        let groups = Dictionary(grouping: quizModules) { module -> ModuleGroup in
+        // Unapproved AI sets live in the "Waiting for Review" section until
+        // approved — listing them here too would be confusing.
+        let visibleModules = quizModules.filter { $0.isApproved }
+        let groups = Dictionary(grouping: visibleModules) { module -> ModuleGroup in
             if module.isCustom { return .custom }
             return module.isMixed ? .mixed : .difficulty(module.derivedDifficulty)
         }
@@ -150,6 +153,12 @@ struct SettingsView: View {
                 Text("Game Type")
             } footer: {
                 Text("Auto picks the right exercise for your child and brings back tricky words. Easy = listen & pick a letter. Medium = pick the matching picture. Hard = spell the word with the chosen input — drag & drop (easier), keyboard (harder), or a mix of both.")
+            }
+
+            // On-device AI word-set generation. Renders nothing on devices
+            // without Apple Intelligence.
+            if #available(iOS 26.0, *) {
+                AIWordSetsSection()
             }
 
             ForEach(modulesByGroup, id: \.0) { group, modules in
@@ -310,6 +319,11 @@ struct SettingsView: View {
             HStack {
                 Text(module.title)
                     .font(.body)
+                if module.generatedByAI {
+                    Image(systemName: "sparkles")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 if !module.includeInLessons {
                     Image(systemName: "pause.circle")
                         .font(.caption)
