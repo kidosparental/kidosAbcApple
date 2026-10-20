@@ -10,10 +10,15 @@ import Testing
 import Foundation
 @testable import abc
 
-/// Deterministic RNG so review-chance rolls are reproducible.
+/// Deterministic RNG: the first draw is `value` (drives the review-chance
+/// roll); each call then advances by a large odd constant so the rejection
+/// sampling inside `randomElement(using:)` always terminates.
 private struct FixedRandomNumberGenerator: RandomNumberGenerator {
     var value: UInt64
-    mutating func next() -> UInt64 { value }
+    mutating func next() -> UInt64 {
+        defer { value = value &+ 0x9E3779B97F4A7C15 }
+        return value
+    }
 }
 
 private func snapshot(
@@ -105,7 +110,7 @@ struct AdaptiveEngineTests {
     @Test func reviewWaitsForInterleaveCount() {
         var signals = SessionSignals()
         signals.servesSinceStruggle["cat"] = 1           // too soon
-        signals.lastServedAnswer = "cat"                 // cat was just played
+        signals.recentAnswers = ["cat"]                  // cat was just played
         let pool = [
             snapshot(index: 0, answer: "cat", correct: 1, streak: 0, lastHints: 3,
                      lastAttemptAt: now.addingTimeInterval(-600)),
@@ -131,9 +136,9 @@ struct AdaptiveEngineTests {
 
         let decision = AdaptiveEngine.nextExercise(from: pool, signals: SessionSignals(), now: now, rng: &rng)
 
-        // cat's keyboard exercise is gated by its unsolved picture sibling;
-        // the picture exercise itself is the frontier.
-        #expect(decision?.index == 1)
+        // cat's keyboard exercise is gated by its unsolved picture sibling —
+        // the (randomized) frontier picks among the other eligible exercises.
+        #expect(decision?.index != 0)
     }
 
     @Test func hardUnlocksAfterSiblingCorrect() {
@@ -169,14 +174,15 @@ struct AdaptiveEngineTests {
         let pool = [
             snapshot(index: 0, answer: "planet", moduleOrder: 0, position: 0),
             snapshot(index: 1, answer: "frogs", moduleOrder: 0, position: 1,
-                     correct: 1, streak: 1, lastHints: 0)   // clean 5-letter solve
+                     correct: 2, streak: 2, lastHints: 0)   // clean 5-letter solves (mastered)
         ]
         #expect(AdaptiveEngine.comfortableWordLength(pool) == 5)
 
         var rng = FixedRandomNumberGenerator(value: rollAboveReviewChance)
         let decision = AdaptiveEngine.nextExercise(from: pool, signals: SessionSignals(), now: now, rng: &rng)
 
-        // 6-letter planet is now within comfortable+1.
+        // 6-letter planet is now within comfortable+1 — and the only
+        // unmastered word, so it must be the frontier pick.
         #expect(decision?.index == 0)
     }
 
@@ -196,11 +202,11 @@ struct AdaptiveEngineTests {
         #expect(decision?.index == 1)
     }
 
-    // MARK: Rule 4 — no immediate repeat
+    // MARK: Rule 4 — no repeats within the window
 
     @Test func justPlayedWordIsSkipped() {
         var signals = SessionSignals()
-        signals.lastServedAnswer = "cat"
+        signals.recentAnswers = ["cat"]
         let pool = [
             snapshot(index: 0, answer: "cat", moduleOrder: 0, position: 0),
             snapshot(index: 1, answer: "dog", moduleOrder: 0, position: 1)
@@ -214,13 +220,60 @@ struct AdaptiveEngineTests {
 
     @Test func repeatAllowedWhenOnlyWordLeft() {
         var signals = SessionSignals()
-        signals.lastServedAnswer = "cat"
+        signals.recentAnswers = ["cat"]
         let pool = [snapshot(index: 0, answer: "cat")]
         var rng = FixedRandomNumberGenerator(value: rollAboveReviewChance)
 
         let decision = AdaptiveEngine.nextExercise(from: pool, signals: signals, now: now, rng: &rng)
 
         #expect(decision?.index == 0)
+    }
+
+    @Test func wordsStayAwayForFiveServes() {
+        // The 5 most recently served words are off the table; only the
+        // last two pool entries are servable.
+        var signals = SessionSignals()
+        signals.recentAnswers = ["ant", "bee", "cow", "dog", "elk"]
+        let pool = ["ant", "bee", "cow", "dog", "elk", "fox", "gnu"]
+            .enumerated()
+            .map { snapshot(index: $0.offset, answer: $0.element, position: $0.offset) }
+
+        for value in [rollAboveReviewChance, rollBelowReviewChance, UInt64.max / 10] {
+            var rng = FixedRandomNumberGenerator(value: value)
+            let decision = AdaptiveEngine.nextExercise(from: pool, signals: signals, now: now, rng: &rng)
+            #expect([5, 6].contains(decision?.index))
+        }
+    }
+
+    @Test func repeatWindowRelaxesForTinyPools() {
+        // Both words are recent — the window shrinks until the least
+        // recently served word becomes eligible.
+        var signals = SessionSignals()
+        signals.recentAnswers = ["cat", "dog"]
+        let pool = [
+            snapshot(index: 0, answer: "cat", moduleOrder: 0, position: 0),
+            snapshot(index: 1, answer: "dog", moduleOrder: 0, position: 1)
+        ]
+        var rng = FixedRandomNumberGenerator(value: rollAboveReviewChance)
+
+        let decision = AdaptiveEngine.nextExercise(from: pool, signals: signals, now: now, rng: &rng)
+
+        #expect(decision?.index == 0)
+    }
+
+    // MARK: Rule 3 — randomized frontier
+
+    @Test func frontierServesWithinNextThreeWords() {
+        let pool = ["ant", "bee", "cow", "dog", "elk"]
+            .enumerated()
+            .map { snapshot(index: $0.offset, answer: $0.element, position: $0.offset) }
+
+        for value in [rollAboveReviewChance, rollBelowReviewChance, UInt64.max / 10] {
+            var rng = FixedRandomNumberGenerator(value: value)
+            let decision = AdaptiveEngine.nextExercise(from: pool, signals: SessionSignals(), now: now, rng: &rng)
+            #expect(decision?.reason == .frontier)
+            #expect((decision?.index ?? .max) < AdaptiveEngine.frontierWindow)
+        }
     }
 
     // MARK: Rule 5 — never a dead end

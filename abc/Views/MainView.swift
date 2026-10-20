@@ -17,7 +17,7 @@ struct MainView: View {
     @Environment(\.modelContext) private var modelContext
     @AppStorage("points") private var points: Int = 0
     @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
-    @AppStorage("gameDifficulty") private var gameDifficulty: String = PlayDifficulty.all.rawValue
+    @AppStorage("gameDifficulty") private var gameDifficulty: String = PlayDifficulty.auto.rawValue
     @AppStorage("spellingInput") private var spellingInputRaw: String = SpellingInput.migratedDefault
 
     /// When set, the activity loop only picks exercises from this module and
@@ -48,10 +48,10 @@ struct MainView: View {
     @Query private var exercises: [QuizExercise]
 
     /// The modules the activity loop should pick from — either the single
-    /// restricted module or all modules in display order.
+    /// restricted module or all lesson-enabled modules in display order.
     private var activeModules: [QuizModule] {
         if let restrictedModule { return [restrictedModule] }
-        return modules
+        return modules.filter { $0.includeInLessons }
     }
 
     // MARK: - View State

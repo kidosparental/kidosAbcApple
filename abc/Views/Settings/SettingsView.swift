@@ -42,7 +42,7 @@ struct SettingsView: View {
     @State private var selectedExerciseType: ExerciseType = .keyboard
     @State private var groupPendingClear: ModuleGroup? = nil
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
-    @AppStorage("gameDifficulty") private var gameDifficulty: String = PlayDifficulty.all.rawValue
+    @AppStorage("gameDifficulty") private var gameDifficulty: String = PlayDifficulty.auto.rawValue
     @AppStorage("spellingInput") private var spellingInputRaw: String = SpellingInput.migratedDefault
 
     private var spellingInput: SpellingInput {
@@ -310,6 +310,11 @@ struct SettingsView: View {
             HStack {
                 Text(module.title)
                     .font(.body)
+                if !module.includeInLessons {
+                    Image(systemName: "pause.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 if module.totalAttempts > 0 {
                     Text("\(module.successPercentage)%")

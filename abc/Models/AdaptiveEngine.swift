@@ -32,8 +32,9 @@ struct ExerciseSnapshot {
 /// What has happened so far this session. Maintained by the caller
 /// (MainView) and read by the engine.
 struct SessionSignals {
-    /// Answer (lowercased) of the most recently served exercise.
-    var lastServedAnswer: String? = nil
+    /// Answers (lowercased) served this session, newest last. The engine
+    /// won't re-serve anything in the trailing `repeatWindow` of this.
+    var recentAnswers: [String] = []
     /// Whether each completed word this session was a struggle, newest last.
     var recentStruggles: [Bool] = []
     /// Exercise types served this session, newest last.
@@ -44,7 +45,7 @@ struct SessionSignals {
 
     /// Call when serving an exercise.
     mutating func recordServe(answer: String, type: ExerciseType) {
-        lastServedAnswer = answer.lowercased()
+        recentAnswers.append(answer.lowercased())
         recentTypes.append(type)
         for key in servesSinceStruggle.keys where key != answer.lowercased() {
             servesSinceStruggle[key]? += 1
@@ -82,9 +83,16 @@ enum AdaptiveEngine {
     static let struggleWindow = 3          // look at the last N outcomes…
     static let struggleThreshold = 2       // …fire the guard at N struggles
     static let reviewChance = 0.3          // chance a due review jumps the queue
-    static let reviewInterleave = 3        // serves before a struggled word returns
+    static let reviewInterleave = 3        // serves before a word *counts* as due
     static let reviewStaleAge: TimeInterval = 24 * 60 * 60
     static let defaultComfortableLength = 3
+    /// A served word can't return until this many other serves have passed.
+    /// Shrinks automatically when the pool is too small to honor it, so the
+    /// effective gap for struggled-word review is max(this, reviewInterleave).
+    static let repeatWindow = 5
+    /// Frontier serves pick randomly among the next N eligible words so the
+    /// curriculum order doesn't feel scripted.
+    static let frontierWindow = 3
 
     /// Easiest-first ordering used when serving a confidence word.
     private static let typeEaseOrder: [ExerciseType] = [
@@ -127,10 +135,17 @@ enum AdaptiveEngine {
     ) -> Decision? {
         guard !pool.isEmpty else { return nil }
 
-        let lastAnswer = signals.lastServedAnswer
-        let notJustPlayed = pool.filter { $0.answer.lowercased() != lastAnswer }
-        // No-repeat rule relaxes when the just-played word is all there is.
-        let candidates = notJustPlayed.isEmpty ? pool : notJustPlayed
+        // No-repeat rule: exclude the last `repeatWindow` served words,
+        // shrinking the window until something is left to serve.
+        var candidates: [ExerciseSnapshot] = pool
+        for window in stride(from: repeatWindow, through: 0, by: -1) {
+            let excluded = Set(signals.recentAnswers.suffix(window))
+            let remaining = pool.filter { !excluded.contains($0.answer.lowercased()) }
+            if !remaining.isEmpty {
+                candidates = remaining
+                break
+            }
+        }
 
         // 1. Frustration guard: after a rough patch, serve a word the child
         //    already owns so the session gets back on a win.
@@ -151,7 +166,7 @@ enum AdaptiveEngine {
         }
 
         // 3. New-learning frontier.
-        if let pick = frontierPick(from: candidates, fullPool: pool, signals: signals) {
+        if let pick = frontierPick(from: candidates, fullPool: pool, signals: signals, rng: &rng) {
             return Decision(index: pick.index, reason: .frontier)
         }
 
@@ -174,14 +189,16 @@ enum AdaptiveEngine {
         }
     }
 
-    /// Unmastered exercises in curriculum order, gated by the per-word ladder
-    /// (easy → medium → hard siblings), the word-length ladder within hard,
-    /// and a type-variety rule. Gates relax in reverse order rather than
-    /// returning nothing.
+    /// Unmastered exercises gated by the per-word ladder (easy → medium →
+    /// hard siblings), the word-length ladder within hard, and a type-variety
+    /// rule. Gates relax in reverse order rather than returning nothing.
+    /// Serves a random pick from the next `frontierWindow` eligible words in
+    /// curriculum order so sessions don't feel scripted.
     private static func frontierPick(
         from candidates: [ExerciseSnapshot],
         fullPool: [ExerciseSnapshot],
-        signals: SessionSignals
+        signals: SessionSignals,
+        rng: inout some RandomNumberGenerator
     ) -> ExerciseSnapshot? {
         let unmastered = candidates.filter { !$0.isMastered }
         guard !unmastered.isEmpty else { return nil }
@@ -228,11 +245,13 @@ enum AdaptiveEngine {
             []
         ]
         for gates in gateSets {
-            let eligible = unmastered.filter { e in gates.allSatisfy { $0(e) } }
-            if let first = eligible.min(by: {
-                ($0.moduleOrder, $0.positionInModule) < ($1.moduleOrder, $1.positionInModule)
-            }) {
-                return first
+            let eligible = unmastered
+                .filter { e in gates.allSatisfy { $0(e) } }
+                .sorted {
+                    ($0.moduleOrder, $0.positionInModule) < ($1.moduleOrder, $1.positionInModule)
+                }
+            if !eligible.isEmpty {
+                return Array(eligible.prefix(frontierWindow)).randomElement(using: &rng)
             }
         }
         return nil

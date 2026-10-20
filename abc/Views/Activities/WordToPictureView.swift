@@ -80,6 +80,10 @@ struct WordToPictureView: View {
     private var wordCard: some View {
         Text((exercise.answer ?? "").uppercased())
             .font(.system(size: 56, weight: .bold, design: .rounded))
+            // Long words can't wrap (single word) — scale down instead of
+            // truncating to "..." so the child always sees every letter.
+            .lineLimit(1)
+            .minimumScaleFactor(0.25)
             .foregroundStyle(
                 LinearGradient(
                     colors: [Color(hex: "FFCC80"), Color(hex: "FFB74D")],

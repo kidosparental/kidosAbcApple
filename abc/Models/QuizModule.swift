@@ -21,6 +21,10 @@ class QuizModule {
     /// from the built-in difficulty groups.
     var isCustom: Bool = false
 
+    /// When false, the module is kept (and playable via "Practice this set")
+    /// but the main activity loop skips it.
+    var includeInLessons: Bool = true
+
     @Relationship(deleteRule: .cascade, inverse: \QuizExercise.module)
     var exercises: [QuizExercise] = []
 

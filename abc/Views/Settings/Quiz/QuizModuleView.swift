@@ -43,8 +43,11 @@ struct QuizModuleDetailView: View {
 
             Section {
                 TextField("Module Title", text: $module.title)
+                Toggle("Include in Lessons", isOn: $module.includeInLessons)
             } header: {
                 Text("Module Info")
+            } footer: {
+                Text("When off, this module is kept here and playable with Practice this set, but the main game won't serve its words.")
             }
             
             // Statistics Section
@@ -113,6 +116,8 @@ struct QuizModuleDetailView: View {
                                     .background(.blue.opacity(0.2))
                                     .clipShape(Capsule())
                                 Spacer()
+                                Image(systemName: "square.and.pencil")
+                                    .foregroundStyle(.secondary)
                             }
                             
                             if let questionAsset = exercise.questionAssetImg {
@@ -167,6 +172,9 @@ struct QuizModuleDetailView: View {
                         }
                         .padding(.vertical, 4)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        // Make the whole row tappable — a plain button in a List
+                        // only hit-tests opaque content without this.
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -286,12 +294,12 @@ struct AddExerciseView: View {
                     if allowsPhotoSources {
                         Section {
                             Picker("Image Source", selection: $imageSource) {
-                                Label("Asset Catalog", systemImage: "photo.stack")
-                                    .tag(ImageSource.asset)
-                                Label("Camera", systemImage: "camera")
-                                    .tag(ImageSource.camera)
                                 Label("Photo Library", systemImage: "photo.on.rectangle")
                                     .tag(ImageSource.library)
+                                Label("Camera", systemImage: "camera")
+                                    .tag(ImageSource.camera)
+                                Label("App Pictures", systemImage: "photo.stack")
+                                    .tag(ImageSource.asset)
                             }
                             .pickerStyle(.segmented)
                         } header: {
@@ -375,7 +383,7 @@ struct AddExerciseView: View {
     
     @ViewBuilder
     private var assetSourceView: some View {
-        TextField("Asset Name", text: $assetName)
+        TextField("App Picture Name", text: $assetName)
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
             .submitLabel(.done)
@@ -386,7 +394,7 @@ struct AddExerciseView: View {
         Button {
             showAssetPicker = true
         } label: {
-            Label("Browse Pictures…", systemImage: "photo.stack")
+            Label("Browse App Pictures…", systemImage: "photo.stack")
         }
 
         AssetImagePreview(assetName: assetName)
@@ -607,12 +615,12 @@ struct EditExerciseView: View {
                     if allowsPhotoSources {
                         Section {
                             Picker("Image Source", selection: $imageSource) {
-                                Label("Asset Catalog", systemImage: "photo.stack")
-                                    .tag(ImageSource.asset)
-                                Label("Camera", systemImage: "camera")
-                                    .tag(ImageSource.camera)
                                 Label("Photo Library", systemImage: "photo.on.rectangle")
                                     .tag(ImageSource.library)
+                                Label("Camera", systemImage: "camera")
+                                    .tag(ImageSource.camera)
+                                Label("App Pictures", systemImage: "photo.stack")
+                                    .tag(ImageSource.asset)
                             }
                             .pickerStyle(.segmented)
                             .onChange(of: imageSource) { _, _ in
@@ -719,7 +727,7 @@ struct EditExerciseView: View {
 
     @ViewBuilder
     private var assetSourceView: some View {
-        TextField("Asset Name", text: $assetName)
+        TextField("App Picture Name", text: $assetName)
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
             .submitLabel(.done)
@@ -733,7 +741,7 @@ struct EditExerciseView: View {
         Button {
             showAssetPicker = true
         } label: {
-            Label("Browse Pictures…", systemImage: "photo.stack")
+            Label("Browse App Pictures…", systemImage: "photo.stack")
         }
 
         AssetImagePreview(assetName: assetName)
@@ -935,7 +943,7 @@ struct AssetImagePreview: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("No bundled image named “\(trimmedName)”")
                         .font(.subheadline)
-                    Text("Asset names must match a built-in image exactly. Use Camera or Photo Library for your own pictures.")
+                    Text("App pictures are the images that come with the app. Use Photo Library or Camera for your own pictures.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -1090,7 +1098,7 @@ struct BundledAssetPickerView: View {
                 .padding()
             }
             .searchable(text: $searchText, prompt: "Search pictures")
-            .navigationTitle("Pictures")
+            .navigationTitle("App Pictures")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
