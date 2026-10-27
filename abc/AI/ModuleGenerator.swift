@@ -44,7 +44,8 @@ enum ModuleGenerator {
             learning to read. You must pick words ONLY from the allowed word \
             list given in the prompt — never invent or modify words. Pick \
             words that fit together under one simple theme a young child \
-            understands.
+            understands, and prefer words of similar length so the set feels \
+            evenly difficult.
             """
         let trimmedTheme = theme?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let themeLine = trimmedTheme.isEmpty
@@ -74,13 +75,13 @@ enum ModuleGenerator {
     ) async throws -> QuizModule {
         let allExercises = modules.flatMap { $0.exercises }
         let existingAnswers = Set(allExercises.compactMap { $0.answer?.lowercased() })
-        let maxLength = GeneratedModuleFactory.maxGeneratedLength(for: allExercises)
+        let lengthBand = GeneratedModuleFactory.generatedLengthBand(for: allExercises)
 
         let source = GeneratedModuleFactory.vocabularySource(for: languageCode)
         let vocabulary = GeneratedModuleFactory.allowedVocabulary(
             from: source,
             existingAnswers: existingAnswers,
-            maxLength: maxLength
+            lengthBand: lengthBand
         )
         guard vocabulary.count >= GeneratedModuleFactory.minWords else {
             throw GeneratedModuleFactory.GenerationFailure.vocabularyTooSmall
@@ -92,7 +93,7 @@ enum ModuleGenerator {
             words: generated.words,
             allowlist: Set(vocabulary),
             existingAnswers: existingAnswers,
-            maxLength: maxLength
+            lengthBand: lengthBand
         )
         guard words.count >= GeneratedModuleFactory.minWords else {
             throw GeneratedModuleFactory.GenerationFailure.tooFewValidWords(kept: words.count)

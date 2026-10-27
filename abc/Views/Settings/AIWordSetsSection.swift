@@ -82,37 +82,35 @@ struct AIWordSetsSection: View {
 
     @ViewBuilder
     private func pendingRow(_ module: QuizModule) -> some View {
+        let words = wordList(module)
         VStack(alignment: .leading, spacing: 6) {
             Text(module.title)
                 .font(.body.weight(.semibold))
-            Text(wordList(module))
+            Text("Words in this set (\(words.count)):")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            Text(words.joined(separator: ", "))
+                .font(.footnote)
             HStack(spacing: 12) {
-                Button {
+                Button("Approve") {
                     module.isApproved = true
-                } label: {
-                    Label("Approve", systemImage: "checkmark")
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
 
-                Button(role: .destructive) {
+                Button("Delete", role: .destructive) {
                     modelContext.delete(module)
-                } label: {
-                    Label("Delete", systemImage: "trash")
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             }
-            .buttonStyle(.borderless)
         }
         .padding(.vertical, 4)
     }
 
     /// The set's distinct words in exercise order (each word has two
     /// exercises, so dedupe for display).
-    private func wordList(_ module: QuizModule) -> String {
+    private func wordList(_ module: QuizModule) -> [String] {
         var seen = Set<String>()
         var words: [String] = []
         for exercise in module.exercises {
@@ -120,7 +118,7 @@ struct AIWordSetsSection: View {
                 words.append(answer)
             }
         }
-        return words.joined(separator: ", ")
+        return words
     }
 
     private func generateSet() {

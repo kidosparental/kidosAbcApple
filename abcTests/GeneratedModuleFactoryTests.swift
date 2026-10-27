@@ -15,14 +15,17 @@ import Testing
 @Suite("GeneratedModuleFactory validation")
 struct GeneratedModuleFactoryValidationTests {
 
-    private let allowlist: Set<String> = ["cat", "fox", "sun", "moon", "star", "taco", "robot", "balloon"]
+    private let allowlist: Set<String> = [
+        "cat", "fox", "sun", "moon", "star", "taco", "robot", "balloon",
+        "dog", "pig", "bee", "owl"
+    ]
 
     @Test func acceptsOnlyAllowlistedWords() {
         let words = GeneratedModuleFactory.validate(
             words: ["cat", "dragon", "fox"],
             allowlist: allowlist,
             existingAnswers: [],
-            maxLength: 10
+            lengthBand: 2...10
         )
         #expect(words == ["cat", "fox"])
     }
@@ -32,7 +35,7 @@ struct GeneratedModuleFactoryValidationTests {
             words: [" Cat ", "FOX"],
             allowlist: allowlist,
             existingAnswers: [],
-            maxLength: 10
+            lengthBand: 2...10
         )
         #expect(words == ["cat", "fox"])
     }
@@ -42,19 +45,20 @@ struct GeneratedModuleFactoryValidationTests {
             words: ["ice-cream", "two words", "cat!", "sun"],
             allowlist: allowlist.union(["ice-cream", "two words", "cat!"]),
             existingAnswers: [],
-            maxLength: 20
+            lengthBand: 2...20
         )
         #expect(words == ["sun"])
     }
 
-    @Test func rejectsWordsOutsideLengthBand() {
+    @Test func rejectsWordsOutsideLengthBandAtBothEnds() {
         let words = GeneratedModuleFactory.validate(
-            words: ["balloon", "cat"],
+            words: ["balloon", "cat", "moon"],
             allowlist: allowlist,
             existingAnswers: [],
-            maxLength: 5
+            lengthBand: 4...5
         )
-        #expect(words == ["cat"])
+        // "balloon" (7) is past the band, "cat" (3) is below it.
+        #expect(words == ["moon"])
     }
 
     @Test func rejectsWordsAlreadyInCurriculum() {
@@ -62,20 +66,24 @@ struct GeneratedModuleFactoryValidationTests {
             words: ["cat", "fox"],
             allowlist: allowlist,
             existingAnswers: ["cat"],
-            maxLength: 10
+            lengthBand: 2...10
         )
         #expect(words == ["fox"])
     }
 
     @Test func dedupesAndCapsAtMaxWords() {
-        let many = ["cat", "cat", "fox", "sun", "moon", "star", "taco", "robot", "balloon", "sun"]
+        let many = [
+            "cat", "cat", "fox", "sun", "moon", "star", "taco",
+            "robot", "balloon", "sun", "dog", "pig", "bee", "owl"
+        ]
         let words = GeneratedModuleFactory.validate(
             words: many,
             allowlist: allowlist,
             existingAnswers: [],
-            maxLength: 10
+            lengthBand: 2...10
         )
-        #expect(words.count == min(8, GeneratedModuleFactory.maxWords))
+        #expect(GeneratedModuleFactory.maxWords == 10)
+        #expect(words.count == GeneratedModuleFactory.maxWords)
         #expect(Set(words).count == words.count)
     }
 
@@ -96,8 +104,13 @@ struct GeneratedModuleFactoryVocabularyTests {
         #expect(source["cat"] == "cat")
         // …emoji-only words get the sentinel…
         #expect(source["robot"] == "emoji:🤖")
-        // …and a real asset wins over an emoji for the same word.
-        #expect(source["fox"] == "fox")
+        // …a word whose "asset" has no real image falls back to its emoji
+        // (the Latvian curriculum references fox/wolf assets that were never
+        // added to the catalog)…
+        #expect(source["fox"] == "emoji:🦊")
+        #expect(source["wolf"] == "emoji:🐺")
+        // …and a word with neither a real image nor an emoji is dropped.
+        #expect(source["forest"] == nil)
     }
 
     @Test func allowedVocabularyRespectsBandAndExclusions() {
@@ -105,7 +118,7 @@ struct GeneratedModuleFactoryVocabularyTests {
         let vocabulary = GeneratedModuleFactory.allowedVocabulary(
             from: source,
             existingAnswers: ["cat"],
-            maxLength: 4
+            lengthBand: 3...4
         )
         #expect(!vocabulary.contains("cat"))      // already in curriculum
         #expect(!vocabulary.contains("balloon"))  // longer than the band
@@ -123,11 +136,10 @@ struct GeneratedModuleFactoryVocabularyTests {
         #expect(Set(options).count == 4)
     }
 
-    @Test func maxGeneratedLengthFallsBackToDefaultBand() {
-        #expect(
-            GeneratedModuleFactory.maxGeneratedLength(for: [])
-                == AdaptiveEngine.defaultComfortableLength + GeneratedModuleFactory.lengthHeadroom
-        )
+    @Test func generatedLengthBandFallsBackToDefault() {
+        let comfortable = AdaptiveEngine.defaultComfortableLength
+        let expected = comfortable...(comfortable + GeneratedModuleFactory.lengthHeadroom)
+        #expect(GeneratedModuleFactory.generatedLengthBand(for: []) == expected)
     }
 }
 

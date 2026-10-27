@@ -10,13 +10,16 @@
 
 import Foundation
 import SwiftData
+#if canImport(UIKit)
+import UIKit
+#endif
 
 enum GeneratedModuleFactory {
 
     /// Hard caps on a generated set. Below `minWords` the whole set is
     /// rejected — a 2-word module isn't worth the kid's attention.
     static let minWords = 4
-    static let maxWords = 8
+    static let maxWords = 10
     /// The prompt lists at most this many candidate words (context budget).
     static let vocabularyCap = 80
     /// Generated words may be this many letters past the child's longest
@@ -40,16 +43,34 @@ enum GeneratedModuleFactory {
 
     // MARK: - Vocabulary
 
+    /// True when the name is a real image in the app bundle. The curriculum
+    /// word lists reference some asset names that were never added to the
+    /// catalog (mostly from the Latvian list), so membership in
+    /// `allBundledAssets` is not proof a picture exists.
+    static func assetExists(_ name: String) -> Bool {
+#if canImport(UIKit)
+        return UIImage(named: name) != nil
+#else
+        return false
+#endif
+    }
+
+    /// The bundled-asset names that actually resolve to an image.
+    static let existingBundledAssets: [String] =
+        CustomExerciseBuilder.allBundledAssets.filter { assetExists($0) }
+
     /// Every word we're willing to offer the model, mapped to its picture:
     /// an asset-catalog name, or an "emoji:🦊" sentinel. English gets the
     /// full asset catalog plus the emoji vocabulary; other languages get
     /// their curriculum words (whose assets are shared English names).
+    /// Words with no real picture at all are dropped — a pre-reader can't
+    /// use a word they can't see.
     static func vocabularySource(for languageCode: String) -> [String: String] {
         var source: [String: String] = [:]
 
         if let curriculum = typingCurricula[languageCode] {
             for level in curriculum {
-                for item in level.words {
+                for item in level.words where assetExists(item.asset) {
                     source[item.display.lowercased()] = item.asset
                 }
             }
@@ -57,10 +78,10 @@ enum GeneratedModuleFactory {
 
         if languageCode.hasPrefix("en") {
             // Asset names double as English words.
-            for asset in CustomExerciseBuilder.allBundledAssets {
+            for asset in existingBundledAssets {
                 source[asset.lowercased()] = asset
             }
-            // Emoji only widen coverage — a real picture wins when both exist.
+            // Emoji widen coverage — a real picture wins when both exist.
             for (word, _) in EmojiVocabulary.pairs where source[word] == nil {
                 source[word] = EmojiVocabulary.picture(for: word)
             }
@@ -75,11 +96,10 @@ enum GeneratedModuleFactory {
     static func allowedVocabulary(
         from source: [String: String],
         existingAnswers: Set<String>,
-        maxLength: Int
+        lengthBand: ClosedRange<Int>
     ) -> [String] {
         let eligible = source.keys.filter { word in
-            word.count >= minWordLength
-                && word.count <= maxLength
+            lengthBand.contains(word.count)
                 && !existingAnswers.contains(word)
                 && word.allSatisfy { $0.isLetter }
         }
@@ -95,13 +115,13 @@ enum GeneratedModuleFactory {
         words: [String],
         allowlist: Set<String>,
         existingAnswers: Set<String>,
-        maxLength: Int
+        lengthBand: ClosedRange<Int>
     ) -> [String] {
         var seen = Set<String>()
         var accepted: [String] = []
         for raw in words {
             let word = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            guard word.count >= minWordLength, word.count <= maxLength else { continue }
+            guard lengthBand.contains(word.count) else { continue }
             guard word.allSatisfy({ $0.isLetter }) else { continue }
             guard allowlist.contains(word) else { continue }
             guard !existingAnswers.contains(word) else { continue }
@@ -185,7 +205,7 @@ enum GeneratedModuleFactory {
     static func pictureOptions(for answerPicture: String, among setPictures: [String]) -> [String] {
         var distractors = Array(Set(setPictures.filter { $0 != answerPicture })).shuffled()
         if distractors.count < 3 {
-            let fill = CustomExerciseBuilder.allBundledAssets
+            let fill = existingBundledAssets
                 .filter { $0 != answerPicture && !distractors.contains($0) }
                 .shuffled()
             distractors.append(contentsOf: fill)
@@ -195,9 +215,11 @@ enum GeneratedModuleFactory {
 
     // MARK: - Mastery band
 
-    /// The longest word length a generated set may contain, derived from the
-    /// same "longest cleanly-spelled word" signal the engine uses.
-    static func maxGeneratedLength(for exercises: [QuizExercise]) -> Int {
+    /// The word-length band a generated set may contain, anchored at the
+    /// child's longest cleanly-spelled word (the engine's signal). A tight
+    /// band keeps one set evenly difficult — no "cap" sitting next to
+    /// "island".
+    static func generatedLengthBand(for exercises: [QuizExercise]) -> ClosedRange<Int> {
         let cleanHardLengths = exercises
             .filter { e in
                 let type = e.questionFormat.exerciseTypeRaw
@@ -206,6 +228,6 @@ enum GeneratedModuleFactory {
             }
             .compactMap { $0.answer?.count }
         let comfortable = cleanHardLengths.max() ?? AdaptiveEngine.defaultComfortableLength
-        return comfortable + lengthHeadroom
+        return max(minWordLength, comfortable)...(comfortable + lengthHeadroom)
     }
 }
