@@ -36,32 +36,72 @@ enum ModuleGenerator {
         var words: [String]
     }
 
-    /// One round-trip to the on-device model: pick themed words from the
-    /// allowlist. Validation of the response happens in the factory.
-    static func generate(theme: String?, vocabulary: [String]) async throws -> GeneratedModule {
+    /// For themed requests the model *filters* the allowlist instead of
+    /// composing a set — a fixed 6–10 count would force it to pad sparse
+    /// themes with off-theme words ("science" sets containing "cup").
+    @Generable
+    struct ThemeMatches {
+        @Guide(description: "A short, fun title for a young child that describes the matching words, two or three words, no emoji")
+        var title: String
+        // The maximumCount cap is load-bearing: an unbounded array invites a
+        // repetition loop where the model emits list items until it exhausts
+        // its context window — minutes of generation instead of seconds.
+        @Guide(description: "The words from the allowed list that belong to the theme, exactly as written in the list. Empty if none fit.", .maximumCount(25))
+        var words: [String]
+    }
+
+    /// One round-trip to the on-device model. Validation of the response
+    /// happens in the factory.
+    static func generate(theme: String?, vocabulary: [String]) async throws -> (title: String, words: [String]) {
+        // Normalize so "Science" and "science " behave identically.
+        let trimmedTheme = theme?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased() ?? ""
+        let wordListLine = "Allowed word list: \(vocabulary.joined(separator: ", "))."
+
+        if trimmedTheme.isEmpty {
+            // Freeform: the model invents a theme; random sampling keeps
+            // repeated generations varied.
+            let instructions = """
+                You build tiny spelling word sets for a child aged 4 to 6 who \
+                is learning to read. You must pick words ONLY from the allowed \
+                word list given in the prompt — never invent or modify words. \
+                Pick words that fit together under one simple theme a young \
+                child understands, and prefer words of similar length so the \
+                set feels evenly difficult.
+                """
+            let prompt = """
+                Pick any one simple, fun theme a young child would love.
+                \(wordListLine)
+                Choose 6 to 10 words from the allowed list that fit the theme, \
+                and give the set a short, fun title.
+                """
+            let session = LanguageModelSession(instructions: instructions)
+            let module = try await session.respond(to: prompt, generating: GeneratedModule.self).content
+            return (module.title, module.words)
+        }
+
+        // Themed: a filtering task — the model selects matching words rather
+        // than composing a set, so sparse themes never get padded. Default
+        // sampling: greedy decoding tends toward repetition loops on list
+        // output.
         let instructions = """
-            You build tiny spelling word sets for a child aged 4 to 6 who is \
-            learning to read. You must pick words ONLY from the allowed word \
-            list given in the prompt — never invent or modify words. Pick \
-            words that fit together under one simple theme a young child \
-            understands, and prefer words of similar length so the set feels \
-            evenly difficult. If the requested theme has few or no matching \
-            words in the list, pick the closest related words available — \
-            and the title must honestly describe the words you actually \
-            picked, never the requested theme alone.
+            You sort vocabulary words for a children's spelling app. From the \
+            allowed word list in the prompt, select the words that belong \
+            to or strongly relate to the given theme. Never invent words, \
+            never change how a word is written, and never include a word that \
+            does not fit the theme. If only a few words fit, return only those.
             """
-        let trimmedTheme = theme?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let themeLine = trimmedTheme.isEmpty
-            ? "Pick any one simple, fun theme a young child would love."
-            : "Theme: \(trimmedTheme)."
         let prompt = """
-            \(themeLine)
-            Allowed word list: \(vocabulary.joined(separator: ", ")).
-            Choose 6 to 10 words from the allowed list that fit the theme, \
-            and give the set a short, fun title.
+            Theme: \(trimmedTheme).
+            \(wordListLine)
+            List the words from the allowed list that fit this theme (up to \
+            25), and give the set a short, fun title that describes those \
+            words.
             """
         let session = LanguageModelSession(instructions: instructions)
-        return try await session.respond(to: prompt, generating: GeneratedModule.self).content
+        let matches = try await session.respond(to: prompt, generating: ThemeMatches.self).content
+        return (matches.title, matches.words)
     }
 
     /// Full pipeline: build the allowlist from the child's current level,
@@ -90,6 +130,7 @@ enum ModuleGenerator {
             throw GeneratedModuleFactory.GenerationFailure.vocabularyTooSmall
         }
 
+        let isThemed = !(theme?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
         let generated = try await generate(theme: theme, vocabulary: vocabulary)
 
         let words = GeneratedModuleFactory.validate(
@@ -99,7 +140,9 @@ enum ModuleGenerator {
             lengthBand: lengthBand
         )
         guard words.count >= GeneratedModuleFactory.minWords else {
-            throw GeneratedModuleFactory.GenerationFailure.tooFewValidWords(kept: words.count)
+            throw isThemed
+                ? GeneratedModuleFactory.GenerationFailure.themeTooNarrow(matched: words.count)
+                : GeneratedModuleFactory.GenerationFailure.tooFewValidWords(kept: words.count)
         }
 
         let title = GeneratedModuleFactory.uniqueTitle(

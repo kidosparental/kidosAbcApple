@@ -33,6 +33,7 @@ enum GeneratedModuleFactory {
     enum GenerationFailure: LocalizedError {
         case vocabularyTooSmall
         case tooFewValidWords(kept: Int)
+        case themeTooNarrow(matched: Int)
 
         var errorDescription: String? {
             switch self {
@@ -40,6 +41,8 @@ enum GeneratedModuleFactory {
                 return "There aren't enough new words at your child's level to make a set right now."
             case .tooFewValidWords(let kept):
                 return "The word set couldn't be made — only \(kept) usable word(s) came back. Please try again."
+            case .themeTooNarrow(let matched):
+                return "Only \(matched) new word(s) at your child's level fit that theme. Try a broader theme — like animals, food, or colors — or leave the theme empty."
             }
         }
     }
