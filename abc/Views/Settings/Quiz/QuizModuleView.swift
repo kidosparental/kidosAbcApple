@@ -17,6 +17,7 @@ struct QuizModuleDetailView: View {
     @State private var showQuickAdd = false
     @State private var exerciseToEdit: QuizExercise?
     @State private var practiceThisSet = false
+    @State private var lessonExercise: QuizExercise?
 
     var body: some View {
         List {
@@ -150,13 +151,13 @@ struct QuizModuleDetailView: View {
                                     Label("\(exercise.correctAttempts)", systemImage: "checkmark.circle.fill")
                                         .foregroundStyle(.green)
                                         .font(.caption)
-                                    
+
                                     Label("\(exercise.incorrectAttempts)", systemImage: "xmark.circle.fill")
                                         .foregroundStyle(.red)
                                         .font(.caption)
-                                    
+
                                     Spacer()
-                                    
+
                                     Text("\(exercise.successPercentage)%")
                                         .font(.caption)
                                         .fontWeight(.bold)
@@ -168,6 +169,20 @@ struct QuizModuleDetailView: View {
                                         )
                                         .clipShape(Capsule())
                                 }
+                            }
+
+                            // Struggling spelling words get a guided
+                            // mini-lesson a parent can start on demand.
+                            if canPlayLesson(exercise) {
+                                Button {
+                                    lessonExercise = exercise
+                                } label: {
+                                    Label("Play lesson", systemImage: "graduationcap.fill")
+                                        .font(.caption.weight(.semibold))
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .tint(.purple)
                             }
                         }
                         .padding(.vertical, 4)
@@ -214,8 +229,23 @@ struct QuizModuleDetailView: View {
                 practiceThisSet = false
             }
         }
+        .fullScreenCover(item: $lessonExercise) { exercise in
+            MiniLessonView(exercise: exercise) {
+                lessonExercise = nil
+            }
+        }
     }
-    
+
+    /// Lessons exist for spelling words the child is stuck on: teaching has
+    /// fired for the word, or it succeeds less than half the time.
+    private func canPlayLesson(_ exercise: QuizExercise) -> Bool {
+        let type = exercise.questionFormat.exerciseTypeRaw
+        guard type == .keyboard || type == .dragAndDrop,
+              let answer = exercise.answer, answer.count > 1 else { return false }
+        return exercise.teachingCount > 0
+            || (exercise.totalAttempts > 0 && exercise.successRate < 0.5)
+    }
+
     private func deleteExercises(at offsets: IndexSet) {
         for index in offsets {
             let exercise = module.exercises[index]

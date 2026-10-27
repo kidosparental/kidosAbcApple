@@ -14,15 +14,20 @@ struct KidosImage: View {
     /// Scales the speaker button so it shrinks/grows with the image it sits on.
     /// 1.0 = default size, 0.5 = half size, etc.
     var speakerScale: CGFloat = 1.0
+    /// Challenge serves hide the picture so the word is audio-only. The card
+    /// frame stays (a big ❓ instead) so the layout doesn't collapse and the
+    /// speaker button keeps its home.
+    var hidePicture: Bool = false
     @State private var imageData: Data?
     @State private var speechSynthesizer = AVSpeechSynthesizer()
     @AppStorage("showPictureGlobal") private var showPictureGlobal: Bool = true
     @AppStorage("showSpeakerGlobal") private var showSpeakerGlobal: Bool = true
 
-    init(exercise: QuizExercise, questionFormat: QuestionFormat, speakerScale: CGFloat = 1.0) {
+    init(exercise: QuizExercise, questionFormat: QuestionFormat, speakerScale: CGFloat = 1.0, hidePicture: Bool = false) {
         self.exercise = exercise
         self.questionFormat = questionFormat
         self.speakerScale = speakerScale
+        self.hidePicture = hidePicture
     }
     
     private var assetName: String? {
@@ -41,7 +46,14 @@ struct KidosImage: View {
         ZStack(alignment: .topTrailing) {
             if showPictureGlobal {
                 Group {
-                    if let emoji = assetName.flatMap(EmojiVocabulary.emoji(fromPicture:)) {
+                    if hidePicture {
+                        Text("❓")
+                            .font(.system(size: 140))
+                            .minimumScaleFactor(0.25)
+                            .lineLimit(1)
+                            .padding(24)
+                            .background(Color.white)
+                    } else if let emoji = assetName.flatMap(EmojiVocabulary.emoji(fromPicture:)) {
                         // "emoji:🦊" sentinel — render the emoji in the same
                         // rounded white frame a real picture would get.
                         Text(emoji)
@@ -80,7 +92,8 @@ struct KidosImage: View {
             }
         }
         .onAppear {
-            if let assetName = assetName, EmojiVocabulary.emoji(fromPicture: assetName) == nil {
+            if !hidePicture, let assetName = assetName,
+               EmojiVocabulary.emoji(fromPicture: assetName) == nil {
                 loadImageData(from: assetName)
             }
         }

@@ -23,9 +23,16 @@ struct ExerciseSnapshot {
     let consecutiveCorrect: Int
     let lastHintCount: Int
     let lastAttemptAt: Date?
+    let lastCorrectAt: Date?
 
-    var isMastered: Bool {
-        consecutiveCorrect >= 2 && lastHintCount <= 1
+    /// Mastery fades after `AdaptiveEngine.masteryFadeAge` unattempted, so
+    /// the progress bar reflects retention and old words come back as
+    /// regular learning. A nil anchor (migrated data) keeps counters-only
+    /// behavior. Keep in sync with `QuizExercise.isMastered(asOf:)`.
+    func isMastered(asOf now: Date) -> Bool {
+        guard consecutiveCorrect >= 2 && lastHintCount <= 1 else { return false }
+        guard let anchor = lastCorrectAt ?? lastAttemptAt else { return true }
+        return now.timeIntervalSince(anchor) <= AdaptiveEngine.masteryFadeAge
     }
 }
 
@@ -71,7 +78,7 @@ enum AdaptiveEngine {
         case confidence   // frustration guard: a word the child already owns
         case review       // spaced repetition of a struggled/stale word
         case frontier     // new learning at the right level
-        case recycle      // everything mastered — cycle oldest as review
+        case challenge    // everything mastered — hardest type, picture hidden
     }
 
     struct Decision {
@@ -85,6 +92,9 @@ enum AdaptiveEngine {
     static let reviewChance = 0.3          // chance a due review jumps the queue
     static let reviewInterleave = 3        // serves before a word *counts* as due
     static let reviewStaleAge: TimeInterval = 24 * 60 * 60
+    /// Mastery unattempted for this long no longer counts — the word drops
+    /// out of the challenge pool and back into regular learning.
+    static let masteryFadeAge: TimeInterval = 7 * 24 * 60 * 60
     static let defaultComfortableLength = 3
     /// A served word can't return until this many other serves have passed.
     /// Shrinks automatically when the pool is too small to honor it, so the
@@ -103,18 +113,20 @@ enum AdaptiveEngine {
 
     /// The longest word the child has spelled cleanly (≤1 hint) in a
     /// hard-type exercise. New hard words unlock one letter past this.
-    static func comfortableWordLength(_ pool: [ExerciseSnapshot]) -> Int {
+    /// `floor` is the child-level high-water mark — a ratchet persisted
+    /// outside the exercise stats so Start Over doesn't demote the child.
+    static func comfortableWordLength(_ pool: [ExerciseSnapshot], floor: Int = 0) -> Int {
         let cleanHardLengths = pool
             .filter {
                 ($0.type == .keyboard || $0.type == .dragAndDrop)
                     && $0.correctAttempts > 0 && $0.lastHintCount <= 1
             }
             .map { $0.answer.count }
-        return cleanHardLengths.max() ?? defaultComfortableLength
+        return max(cleanHardLengths.max() ?? defaultComfortableLength, floor)
     }
 
     static func isDueForReview(_ e: ExerciseSnapshot, signals: SessionSignals, now: Date) -> Bool {
-        guard !e.isMastered, e.lastAttemptAt != nil else { return false }
+        guard !e.isMastered(asOf: now), e.lastAttemptAt != nil else { return false }
         if let serves = signals.servesSinceStruggle[e.answer.lowercased()],
            serves >= reviewInterleave {
             return true
@@ -131,6 +143,7 @@ enum AdaptiveEngine {
         from pool: [ExerciseSnapshot],
         signals: SessionSignals,
         now: Date,
+        highWaterMark: Int = 0,
         rng: inout some RandomNumberGenerator
     ) -> Decision? {
         guard !pool.isEmpty else { return nil }
@@ -151,7 +164,7 @@ enum AdaptiveEngine {
         //    already owns so the session gets back on a win.
         let recentStruggleCount = signals.recentStruggles.suffix(struggleWindow).filter { $0 }.count
         if recentStruggleCount >= struggleThreshold {
-            let mastered = candidates.filter { $0.isMastered }
+            let mastered = candidates.filter { $0.isMastered(asOf: now) }
             if let pick = easiestConfidenceWord(from: mastered) {
                 return Decision(index: pick.index, reason: .confidence)
             }
@@ -166,16 +179,27 @@ enum AdaptiveEngine {
         }
 
         // 3. New-learning frontier.
-        if let pick = frontierPick(from: candidates, fullPool: pool, signals: signals, rng: &rng) {
+        if let pick = frontierPick(
+            from: candidates, fullPool: pool, signals: signals, now: now,
+            highWaterMark: highWaterMark, rng: &rng
+        ) {
             return Decision(index: pick.index, reason: .frontier)
         }
 
-        // 5. Never a dead end: everything is mastered — recycle the oldest
-        //    word as gentle review instead of showing a terminal screen.
-        let recycled = candidates.min {
-            ($0.lastAttemptAt ?? .distantPast) < ($1.lastAttemptAt ?? .distantPast)
+        // 5. Never a dead end: everything is mastered — challenge serves
+        //    keep play going while getting harder, not repetitive: the
+        //    least-recently-played word returns at its hardest exercise type
+        //    (the caller hides the picture on typing serves).
+        let families = Dictionary(grouping: candidates) { $0.answer.lowercased() }
+        let oldestFamily = families.values.min { a, b in
+            (a.compactMap { $0.lastAttemptAt }.max() ?? .distantPast)
+                < (b.compactMap { $0.lastAttemptAt }.max() ?? .distantPast)
         }
-        return recycled.map { Decision(index: $0.index, reason: .recycle) }
+        let hardest = oldestFamily?.max { a, b in
+            (typeEaseOrder.firstIndex(of: a.type) ?? .max)
+                < (typeEaseOrder.firstIndex(of: b.type) ?? .max)
+        }
+        return hardest.map { Decision(index: $0.index, reason: .challenge) }
     }
 
     /// Shortest, easiest-type mastered word — a guaranteed win.
@@ -198,9 +222,11 @@ enum AdaptiveEngine {
         from candidates: [ExerciseSnapshot],
         fullPool: [ExerciseSnapshot],
         signals: SessionSignals,
+        now: Date,
+        highWaterMark: Int,
         rng: inout some RandomNumberGenerator
     ) -> ExerciseSnapshot? {
-        let unmastered = candidates.filter { !$0.isMastered }
+        let unmastered = candidates.filter { !$0.isMastered(asOf: now) }
         guard !unmastered.isEmpty else { return nil }
 
         // Per-word ladder: a word's harder exercise waits until an easier
@@ -222,7 +248,7 @@ enum AdaptiveEngine {
 
         // Word-length ladder: hard words unlock one letter past the longest
         // cleanly-solved word.
-        let maxHardLength = comfortableWordLength(fullPool) + 1
+        let maxHardLength = comfortableWordLength(fullPool, floor: highWaterMark) + 1
         func lengthAllows(_ e: ExerciseSnapshot) -> Bool {
             guard e.type == .keyboard || e.type == .dragAndDrop else { return true }
             return e.answer.count <= maxHardLength

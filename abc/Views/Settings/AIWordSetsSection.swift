@@ -18,6 +18,7 @@ struct AIWordSetsSection: View {
 
     @AppStorage("reviewAIModules") private var reviewAIModules = true
     @AppStorage("selectedLanguageForGuessing") private var selectedLanguageForGuessing: String = "en-US"
+    @AppStorage("childLevelHighWaterMark") private var childLevelHighWaterMark = 0
 
     @State private var theme = ""
     @State private var isGenerating = false
@@ -131,6 +132,7 @@ struct AIWordSetsSection: View {
                     modules: quizModules,
                     languageCode: selectedLanguageForGuessing,
                     approved: !reviewAIModules,
+                    highWaterMark: childLevelHighWaterMark,
                     in: modelContext
                 )
                 resultMessage = reviewAIModules

@@ -157,6 +157,16 @@ final class QuizExercise {
     var teachingCount: Int = 0
 
 
+    /// Single source of truth for "mastered" outside the engine (HUD bar,
+    /// AI pre-generation). Mirrors `ExerciseSnapshot.isMastered(asOf:)`:
+    /// counters plus a freshness window — mastery older than
+    /// `AdaptiveEngine.masteryFadeAge` no longer counts.
+    func isMastered(asOf now: Date) -> Bool {
+        guard consecutiveCorrect >= 2 && lastHintCount <= 1 else { return false }
+        guard let anchor = lastCorrectAt ?? lastAttemptAt else { return true }
+        return now.timeIntervalSince(anchor) <= AdaptiveEngine.masteryFadeAge
+    }
+
     // Computed properties for statistics
     var totalAttempts: Int {
         correctAttempts + incorrectAttempts

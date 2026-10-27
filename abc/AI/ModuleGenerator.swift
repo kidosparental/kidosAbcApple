@@ -114,11 +114,15 @@ enum ModuleGenerator {
         modules: [QuizModule],
         languageCode: String,
         approved: Bool,
+        highWaterMark: Int = 0,
         in context: ModelContext
     ) async throws -> QuizModule {
         let allExercises = modules.flatMap { $0.exercises }
         let existingAnswers = Set(allExercises.compactMap { $0.answer?.lowercased() })
-        let lengthBand = GeneratedModuleFactory.generatedLengthBand(for: allExercises)
+        let lengthBand = GeneratedModuleFactory.generatedLengthBand(
+            for: allExercises,
+            highWaterMark: highWaterMark
+        )
 
         let source = GeneratedModuleFactory.vocabularySource(for: languageCode)
         let vocabulary = GeneratedModuleFactory.allowedVocabulary(

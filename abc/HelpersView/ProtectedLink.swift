@@ -29,6 +29,13 @@ extension Notification.Name {
     /// HUD can hide the hint button (the whole word is ghosted during
     /// teaching, so hints are meaningless).
     static let teachingDidStart = Notification.Name("teachingDidStart")
+
+    /// Posted by a typing activity when a word hits its SECOND teaching
+    /// escalation — inline teaching didn't stick, so MainView should present
+    /// the guided mini-lesson instead. The notification object is the
+    /// QuizExercise; MainView only responds when it matches the exercise it
+    /// is currently serving.
+    static let lessonSuggested = Notification.Name("lessonSuggested")
 }
 
 struct ProtectedLink<Label: View, Destination: View>: View {

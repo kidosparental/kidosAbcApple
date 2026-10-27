@@ -224,8 +224,12 @@ enum GeneratedModuleFactory {
     /// The word-length band a generated set may contain, anchored at the
     /// child's longest cleanly-spelled word (the engine's signal). A tight
     /// band keeps one set evenly difficult — no "cap" sitting next to
-    /// "island".
-    static func generatedLengthBand(for exercises: [QuizExercise]) -> ClosedRange<Int> {
+    /// "island". `highWaterMark` is the ratcheting child-level stat that
+    /// survives stat resets; the band never drops below it.
+    static func generatedLengthBand(
+        for exercises: [QuizExercise],
+        highWaterMark: Int = 0
+    ) -> ClosedRange<Int> {
         let cleanHardLengths = exercises
             .filter { e in
                 let type = e.questionFormat.exerciseTypeRaw
@@ -233,7 +237,10 @@ enum GeneratedModuleFactory {
                     && e.correctAttempts > 0 && e.lastHintCount <= 1
             }
             .compactMap { $0.answer?.count }
-        let comfortable = cleanHardLengths.max() ?? AdaptiveEngine.defaultComfortableLength
+        let comfortable = max(
+            cleanHardLengths.max() ?? AdaptiveEngine.defaultComfortableLength,
+            highWaterMark
+        )
         return max(minWordLength, comfortable)...(comfortable + lengthHeadroom)
     }
 }

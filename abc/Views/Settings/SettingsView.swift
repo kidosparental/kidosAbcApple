@@ -41,6 +41,8 @@ struct SettingsView: View {
     @State private var selectedLanguageCode: String?
     @State private var selectedExerciseType: ExerciseType = .keyboard
     @State private var groupPendingClear: ModuleGroup? = nil
+    @State private var showResetChildLevel = false
+    @AppStorage("childLevelHighWaterMark") private var childLevelHighWaterMark = 0
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage("gameDifficulty") private var gameDifficulty: String = PlayDifficulty.auto.rawValue
     @AppStorage("spellingInput") private var spellingInputRaw: String = SpellingInput.migratedDefault
@@ -149,6 +151,28 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+
+                // The ratchet never lowers on its own, so a hand-me-down
+                // device needs this explicit way back to beginner words.
+                if childLevelHighWaterMark > 0 {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Child's Level")
+                            Text("Longest word spelled cleanly: \(childLevelHighWaterMark) letters")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button {
+                            showResetChildLevel = true
+                        } label: {
+                            Text("Reset")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.red)
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
             } header: {
                 Text("Game Type")
             } footer: {
@@ -255,6 +279,14 @@ struct SettingsView: View {
             Button("Cancel", role: .cancel) { }
         } message: { group in
             Text("This removes every module listed under \(group.title), including custom ones. You can re-add the defaults afterwards.")
+        }
+        .alert("Reset child's level?", isPresented: $showResetChildLevel) {
+            Button("Reset", role: .destructive) {
+                childLevelHighWaterMark = 0
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Auto difficulty and AI word sets will start from short words again and work back up. Use this when a younger child takes over.")
         }
     }
     

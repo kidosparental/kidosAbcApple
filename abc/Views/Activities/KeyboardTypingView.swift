@@ -43,6 +43,9 @@ enum TypingAssistConfig {
 // MARK: - Main View
 struct KeyboardTypingView: View {
     @Bindable var exercise: QuizExercise
+    /// Challenge serve: the picture is hidden so the child spells from the
+    /// spoken word alone. Hints and teaching stay available as a safety net.
+    var isChallenge: Bool = false
     var finishCB: (ActivityOutcome) -> Void
 
     @Environment(\.verticalSizeClass) var verticalSizeClass
@@ -284,7 +287,7 @@ struct KeyboardTypingView: View {
             VStack(spacing: 20) {
                 // Image with speaker button
                 VStack(spacing: 8) {
-                    KidosImage(exercise: exercise, questionFormat: exercise.questionFormat)
+                    KidosImage(exercise: exercise, questionFormat: exercise.questionFormat, hidePicture: isChallenge)
                         .frame(maxHeight: 200)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                         .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
@@ -314,7 +317,7 @@ struct KeyboardTypingView: View {
                 VStack(spacing: 12) {
                     Spacer()
 
-                    KidosImage(exercise: exercise, questionFormat: exercise.questionFormat)
+                    KidosImage(exercise: exercise, questionFormat: exercise.questionFormat, hidePicture: isChallenge)
                         .aspectRatio(contentMode: .fit)
                         .frame(maxWidth: size.width * 0.5, maxHeight: size.height * 0.85)
                         .clipShape(RoundedRectangle(cornerRadius: 20))
@@ -357,7 +360,8 @@ struct KeyboardTypingView: View {
                 KidosImage(
                     exercise: exercise,
                     questionFormat: exercise.questionFormat,
-                    speakerScale: speakerScale
+                    speakerScale: speakerScale,
+                    hidePicture: isChallenge
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
@@ -539,6 +543,18 @@ struct KeyboardTypingView: View {
 
     private func enterTeachingMode() {
         guard !isTeaching else { return }
+        exercise.teachingCount += 1
+        // Second escalation on this word: inline teaching didn't stick last
+        // time, so hand off to the mini-lesson instead of ghosting the word
+        // again. Stop cleanly — no teaching state, no finishCB.
+        if exercise.teachingCount >= 2 {
+            if assistSpeech.isSpeaking { assistSpeech.stopSpeaking(at: .immediate) }
+            keyboardPaused = true
+            isTextFieldFocused = false
+            dismissAllKeyboards()
+            NotificationCenter.default.post(name: .lessonSuggested, object: exercise)
+            return
+        }
         isTeaching = true
         // Let the HUD hide its hint button for the rest of this word.
         NotificationCenter.default.post(name: .teachingDidStart, object: nil)

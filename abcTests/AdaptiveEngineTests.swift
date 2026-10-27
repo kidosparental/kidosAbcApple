@@ -31,7 +31,8 @@ private func snapshot(
     incorrect: Int = 0,
     streak: Int = 0,
     lastHints: Int = 0,
-    lastAttemptAt: Date? = nil
+    lastAttemptAt: Date? = nil,
+    lastCorrectAt: Date? = nil
 ) -> ExerciseSnapshot {
     ExerciseSnapshot(
         index: index,
@@ -43,7 +44,8 @@ private func snapshot(
         incorrectAttempts: incorrect,
         consecutiveCorrect: streak,
         lastHintCount: lastHints,
-        lastAttemptAt: lastAttemptAt
+        lastAttemptAt: lastAttemptAt,
+        lastCorrectAt: lastCorrectAt
     )
 }
 
@@ -186,6 +188,36 @@ struct AdaptiveEngineTests {
         #expect(decision?.index == 0)
     }
 
+    // MARK: Child-level high-water mark
+
+    @Test func highWaterMarkFloorsComfortableLength() {
+        // No stats at all (fresh install or just-reset) — the mark wins
+        // over the beginner default.
+        #expect(AdaptiveEngine.comfortableWordLength([], floor: 6) == 6)
+        // Stats above the mark win over the mark.
+        let pool = [snapshot(index: 0, answer: "elephant", correct: 1, streak: 1)]
+        #expect(AdaptiveEngine.comfortableWordLength(pool, floor: 6) == 8)
+    }
+
+    @Test func highWaterMarkKeepsLengthLadderAfterStatsReset() {
+        // Fresh stats (as after Start Over), but the child-level mark
+        // remembers clean 5-letter spelling: 6-letter "planet" is reachable
+        // (5+1) while 8-letter "elephant" still is not.
+        let pool = [
+            snapshot(index: 0, answer: "planet", moduleOrder: 0, position: 0),
+            snapshot(index: 1, answer: "elephant", moduleOrder: 0, position: 1)
+        ]
+        var rng = FixedRandomNumberGenerator(value: rollAboveReviewChance)
+
+        let decision = AdaptiveEngine.nextExercise(
+            from: pool, signals: SessionSignals(), now: now,
+            highWaterMark: 5, rng: &rng
+        )
+
+        #expect(decision?.reason == .frontier)
+        #expect(decision?.index == 0)
+    }
+
     // MARK: Rule 3 — type variety
 
     @Test func varietyBreaksRunsOfThreeSameType() {
@@ -276,9 +308,9 @@ struct AdaptiveEngineTests {
         }
     }
 
-    // MARK: Rule 5 — never a dead end
+    // MARK: Rule 5 — never a dead end (challenge serves)
 
-    @Test func allMasteredPoolStillServesOldestAsRecycle() {
+    @Test func allMasteredPoolServesOldestWordAsChallenge() {
         let pool = [
             snapshot(index: 0, answer: "cat", correct: 3, streak: 3,
                      lastAttemptAt: now.addingTimeInterval(-100)),
@@ -289,8 +321,64 @@ struct AdaptiveEngineTests {
 
         let decision = AdaptiveEngine.nextExercise(from: pool, signals: SessionSignals(), now: now, rng: &rng)
 
-        #expect(decision?.reason == .recycle)
+        #expect(decision?.reason == .challenge)
         #expect(decision?.index == 1)
+    }
+
+    @Test func challengeServesHardestSiblingOfOldestWord() {
+        // Both words fully mastered, each with a picture + spelling sibling.
+        // "dog" was played longer ago, so its family is up — and within the
+        // family the challenge picks the keyboard (hardest) exercise.
+        let pool = [
+            snapshot(index: 0, answer: "cat", type: .wordToPicture, position: 0,
+                     correct: 3, streak: 3, lastAttemptAt: now.addingTimeInterval(-100)),
+            snapshot(index: 1, answer: "cat", type: .keyboard, position: 1,
+                     correct: 3, streak: 3, lastAttemptAt: now.addingTimeInterval(-100)),
+            snapshot(index: 2, answer: "dog", type: .wordToPicture, position: 2,
+                     correct: 3, streak: 3, lastAttemptAt: now.addingTimeInterval(-5000)),
+            snapshot(index: 3, answer: "dog", type: .keyboard, position: 3,
+                     correct: 3, streak: 3, lastAttemptAt: now.addingTimeInterval(-5000))
+        ]
+        var rng = FixedRandomNumberGenerator(value: rollAboveReviewChance)
+
+        let decision = AdaptiveEngine.nextExercise(from: pool, signals: SessionSignals(), now: now, rng: &rng)
+
+        #expect(decision?.reason == .challenge)
+        #expect(decision?.index == 3)
+    }
+
+    // MARK: Mastery fade
+
+    @Test func masteryFadesAfterSevenDaysUnattempted() {
+        let eightDaysAgo = now.addingTimeInterval(-8 * 24 * 60 * 60)
+        let fresh = snapshot(index: 0, answer: "cat", correct: 3, streak: 3,
+                             lastAttemptAt: now.addingTimeInterval(-600),
+                             lastCorrectAt: now.addingTimeInterval(-600))
+        let faded = snapshot(index: 1, answer: "dog", correct: 3, streak: 3,
+                             lastAttemptAt: eightDaysAgo, lastCorrectAt: eightDaysAgo)
+
+        #expect(fresh.isMastered(asOf: now))
+        #expect(!faded.isMastered(asOf: now))
+    }
+
+    @Test func fadedWordLeavesChallengePoolAndIsServedAgain() {
+        // "dog" was mastered 8 days ago — its mastery has faded, so instead
+        // of a challenge serve it comes back as regular learning (review or
+        // frontier), refreshing retention.
+        let eightDaysAgo = now.addingTimeInterval(-8 * 24 * 60 * 60)
+        let pool = [
+            snapshot(index: 0, answer: "cat", correct: 3, streak: 3,
+                     lastAttemptAt: now.addingTimeInterval(-600),
+                     lastCorrectAt: now.addingTimeInterval(-600)),
+            snapshot(index: 1, answer: "dog", correct: 3, streak: 3,
+                     lastAttemptAt: eightDaysAgo, lastCorrectAt: eightDaysAgo)
+        ]
+        var rng = FixedRandomNumberGenerator(value: rollAboveReviewChance)
+
+        let decision = AdaptiveEngine.nextExercise(from: pool, signals: SessionSignals(), now: now, rng: &rng)
+
+        #expect(decision?.index == 1)
+        #expect(decision?.reason == .frontier)
     }
 
     @Test func emptyPoolReturnsNil() {

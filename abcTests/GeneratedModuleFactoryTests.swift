@@ -141,6 +141,17 @@ struct GeneratedModuleFactoryVocabularyTests {
         let expected = comfortable...(comfortable + GeneratedModuleFactory.lengthHeadroom)
         #expect(GeneratedModuleFactory.generatedLengthBand(for: []) == expected)
     }
+
+    @Test func generatedLengthBandHonorsHighWaterMark() {
+        // With no exercise stats the mark floors the band…
+        let marked = GeneratedModuleFactory.generatedLengthBand(for: [], highWaterMark: 6)
+        let expectedMarked = 6...(6 + GeneratedModuleFactory.lengthHeadroom)
+        #expect(marked == expectedMarked)
+        // …and an unset mark (0) changes nothing.
+        let comfortable = AdaptiveEngine.defaultComfortableLength
+        let expectedDefault = comfortable...(comfortable + GeneratedModuleFactory.lengthHeadroom)
+        #expect(GeneratedModuleFactory.generatedLengthBand(for: [], highWaterMark: 0) == expectedDefault)
+    }
 }
 
 @Suite("GeneratedModuleFactory module building")

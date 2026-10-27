@@ -21,6 +21,11 @@ struct MainView: View {
     @AppStorage("spellingInput") private var spellingInputRaw: String = SpellingInput.migratedDefault
     @AppStorage("reviewAIModules") private var reviewAIModules = true
     @AppStorage("selectedLanguageForGuessing") private var selectedLanguageForGuessing: String = "en-US"
+    /// Child-level high-water mark: the longest word ever spelled cleanly
+    /// (≤1 hint) in a hard exercise. A ratchet that survives Start Over and
+    /// module deletion so the child keeps their level; only the explicit
+    /// "Reset child's level" control in Settings lowers it.
+    @AppStorage("childLevelHighWaterMark") private var childLevelHighWaterMark = 0
 
     /// When set, the activity loop only picks exercises from this module and
     /// ignores the global difficulty/drag-mode settings. Used by the
@@ -78,6 +83,16 @@ struct MainView: View {
     /// Auto mode tops up content with one background AI generation per
     /// session at most, whether or not it succeeds.
     @State private var didAttemptAutoGeneration = false
+    /// The current serve is a challenge (everything mastered — hardest
+    /// exercise type with the picture hidden). Drives the HUD chip and the
+    /// typing views' picture hiding.
+    @State private var isChallengeServe = false
+    /// The exercise whose mini-lesson is being played full-screen. Set when a
+    /// typing activity posts `.lessonSuggested` for the current word.
+    @State private var lessonExercise: QuizExercise? = nil
+    /// One-shot: after a mini-lesson, re-serve the same word as drag & drop
+    /// (the easier input) so the lesson converts into an immediate win.
+    @State private var forceDragOnce = false
 
     /// Auto difficulty is active (restricted practice always uses its own set).
     private var isAutoMode: Bool {
@@ -90,6 +105,7 @@ struct MainView: View {
 
     /// Whether the current hard exercise renders as drag & drop or keyboard.
     private var useDragForCurrentExercise: Bool {
+        if forceDragOnce { return true }
         switch spellingInput {
         case .dragAndDrop: return true
         case .keyboard: return false
@@ -190,8 +206,20 @@ struct MainView: View {
                     isTeachingActive = true
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: .lessonSuggested)) { note in
+                // Both the main game and a restricted-practice cover are
+                // MainViews — only the one serving this exercise responds.
+                guard let suggested = note.object as? QuizExercise,
+                      suggested === currentExercise else { return }
+                lessonExercise = suggested
+            }
             .sheet(isPresented: $showRewardSheet) {
                 RewardView()
+            }
+            .fullScreenCover(item: $lessonExercise, onDismiss: handleLessonFinished) { exercise in
+                MiniLessonView(exercise: exercise) {
+                    lessonExercise = nil
+                }
             }
         }
     }
@@ -239,10 +267,17 @@ extension MainView {
                             .lineLimit(1)
 
                         if isAutoMode {
-                            Label("Auto", systemImage: "wand.and.stars")
-                                .font(.caption2)
-                                .fontWeight(.bold)
-                                .foregroundStyle(SleepTheme.textPrimary)
+                            if isChallengeServe {
+                                Label("Challenge", systemImage: "flame.fill")
+                                    .font(.caption2)
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(.orange)
+                            } else {
+                                Label("Auto", systemImage: "wand.and.stars")
+                                    .font(.caption2)
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(SleepTheme.textPrimary)
+                            }
                         } else {
                             Text("Module \(currentModuleIndex + 1)/\(activeModules.count)")
                                 .font(.caption2)
@@ -255,11 +290,12 @@ extension MainView {
                     // that only ever grows — momentum, not pressure); fixed
                     // difficulties show the current module's completion.
                     if currentExercise != nil {
+                        let now = Date()
                         let filtered = isAutoMode
                             ? activeModules.flatMap { $0.exercises }
                             : currentModule.exercises.filter { matchesGameSettings($0) }
                         let completed = isAutoMode
-                            ? filtered.filter { $0.consecutiveCorrect >= 2 && $0.lastHintCount <= 1 }.count
+                            ? filtered.filter { $0.isMastered(asOf: now) }.count
                             : filtered.filter { isExerciseCompleted($0) }.count
                         let total = filtered.count
                         let progress = total > 0 ? Double(completed) / Double(total) : 0
@@ -376,11 +412,11 @@ extension MainView {
                         // setting picks the input style at render time
                         // regardless of how the exercise was stored.
                         if useDragForCurrentExercise {
-                            DragAndDropTypingView(exercise: exercise) { outcome in
+                            DragAndDropTypingView(exercise: exercise, isChallenge: isChallengeServe) { outcome in
                                 handleActivityCompletion(outcome)
                             }
                         } else {
-                            KeyboardTypingView(exercise: exercise) { outcome in
+                            KeyboardTypingView(exercise: exercise, isChallenge: isChallengeServe) { outcome in
                                 handleActivityCompletion(outcome)
                             }
                         }
@@ -587,6 +623,23 @@ extension MainView {
 
             if score > 0 {
                 exercise.recordCorrectAttempt()
+
+                // A solve without guided teaching clears the lesson
+                // escalation history — the word is back on track.
+                if !outcome.usedTeaching {
+                    exercise.teachingCount = 0
+                }
+
+                // Ratchet the child-level high-water mark on a clean hard
+                // solve. Never lowers — see the property's doc comment.
+                let type = exercise.questionFormat.exerciseTypeRaw
+                if (type == .keyboard || type == .dragAndDrop),
+                   outcome.hintPresses <= 1,
+                   let answer = exercise.answer,
+                   answer.count > childLevelHighWaterMark {
+                    childLevelHighWaterMark = answer.count
+                }
+
                 let generator = UINotificationFeedbackGenerator()
                 generator.notificationOccurred(.success)
                 // `score` is the points the activity decided to award. For
@@ -614,6 +667,18 @@ extension MainView {
                 generator.notificationOccurred(.error)
             }
         }
+    }
+
+    /// After a mini-lesson: treat the word as a fresh start (next struggle
+    /// gets inline teaching again before another lesson) and re-serve the
+    /// SAME word as drag & drop so the lesson becomes an immediate win.
+    private func handleLessonFinished() {
+        guard let exercise = currentExercise else { return }
+        exercise.teachingCount = 0
+        forceDragOnce = true
+        scoreForActivity = nil
+        isTeachingActive = false
+        childID = UUID()
     }
 
     func generateNewActivity() {
@@ -665,6 +730,8 @@ extension MainView {
                 currentExercise = exercise
                 childID = UUID()
                 isTeachingActive = false
+                isChallengeServe = false
+                forceDragOnce = false
                 mixUsesDrag = Bool.random()
             }
         } else {
@@ -694,17 +761,20 @@ extension MainView {
                     incorrectAttempts: exercise.incorrectAttempts,
                     consecutiveCorrect: exercise.consecutiveCorrect,
                     lastHintCount: exercise.lastHintCount,
-                    lastAttemptAt: exercise.lastAttemptAt
+                    lastAttemptAt: exercise.lastAttemptAt,
+                    lastCorrectAt: exercise.lastCorrectAt
                 ))
                 flat.append((exercise, moduleIndex))
             }
         }
 
-        maybePregenerateWordSet(snapshots: snapshots)
+        let now = Date()
+        maybePregenerateWordSet(snapshots: snapshots, now: now)
 
         var rng = SystemRandomNumberGenerator()
         guard let decision = AdaptiveEngine.nextExercise(
-            from: snapshots, signals: sessionSignals, now: Date(), rng: &rng
+            from: snapshots, signals: sessionSignals, now: now,
+            highWaterMark: childLevelHighWaterMark, rng: &rng
         ) else {
             currentExercise = nil
             scoreForActivity = nil
@@ -728,6 +798,8 @@ extension MainView {
             currentExercise = picked.exercise
             childID = UUID()
             isTeachingActive = false
+            isChallengeServe = decision.reason == .challenge
+            forceDragOnce = false
             mixUsesDrag = Bool.random()
         }
     }
@@ -736,15 +808,16 @@ extension MainView {
     /// unmastered exercises remain, quietly make one AI word set in the
     /// background (pending parent review unless review is off). At most one
     /// attempt per session, and never blocks play.
-    private func maybePregenerateWordSet(snapshots: [ExerciseSnapshot]) {
+    private func maybePregenerateWordSet(snapshots: [ExerciseSnapshot], now: Date) {
         guard !didAttemptAutoGeneration else { return }
-        guard snapshots.filter({ !$0.isMastered }).count < 10 else { return }
+        guard snapshots.filter({ !$0.isMastered(asOf: now) }).count < 10 else { return }
         if #available(iOS 26.0, *) {
             guard ModuleGenerator.isAvailable else { return }
             didAttemptAutoGeneration = true
             let language = selectedLanguageForGuessing
             let approved = !reviewAIModules
             let allModules = modules
+            let mark = childLevelHighWaterMark
             Task {
                 // Best-effort: a failure just means no new set this session.
                 try? await ModuleGenerator.generateWordSet(
@@ -752,6 +825,7 @@ extension MainView {
                     modules: allModules,
                     languageCode: language,
                     approved: approved,
+                    highWaterMark: mark,
                     in: modelContext
                 )
             }
