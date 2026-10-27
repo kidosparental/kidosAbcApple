@@ -9,6 +9,7 @@
 
 import SwiftUI
 import SwiftData
+import FoundationModels
 
 @available(iOS 26.0, *)
 struct AIWordSetsSection: View {
@@ -22,9 +23,12 @@ struct AIWordSetsSection: View {
     @State private var isGenerating = false
     @State private var resultMessage = ""
     @State private var showResultAlert = false
-    // Availability can change at runtime (e.g. model still downloading), so
-    // re-check whenever the section appears instead of caching it.
-    @State private var isModelAvailable = false
+    // The system model is Observable — reading availability in `body` keeps
+    // the section in sync if the model becomes ready while Settings is open.
+    // (Caching it in @State + .onAppear never works here: when the cached
+    // value is false the section renders nothing, and .onAppear doesn't fire
+    // on a view that renders nothing.)
+    private let model = SystemLanguageModel.default
 
     private var pendingModules: [QuizModule] {
         quizModules.filter { $0.generatedByAI && !$0.isApproved }
@@ -32,7 +36,7 @@ struct AIWordSetsSection: View {
 
     var body: some View {
         Group {
-            if isModelAvailable {
+            if case .available = model.availability {
                 Section {
                     TextField("Theme (optional) — e.g. ocean, space", text: $theme)
                         .autocorrectionDisabled()
@@ -69,7 +73,6 @@ struct AIWordSetsSection: View {
                 }
             }
         }
-        .onAppear { isModelAvailable = ModuleGenerator.isAvailable }
         .alert("AI Word Sets", isPresented: $showResultAlert) {
             Button("OK", role: .cancel) { }
         } message: {
