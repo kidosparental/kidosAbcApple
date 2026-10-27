@@ -20,8 +20,11 @@ enum GeneratedModuleFactory {
     /// rejected — a 2-word module isn't worth the kid's attention.
     static let minWords = 4
     static let maxWords = 10
-    /// The prompt lists at most this many candidate words (context budget).
-    static let vocabularyCap = 80
+    /// The prompt lists at most this many candidate words. Short words are
+    /// cheap tokens, so a generous cap fits easily in the on-device model's
+    /// context — and a bigger slice means a requested theme is far more
+    /// likely to have matching words in view.
+    static let vocabularyCap = 200
     /// Generated words may be this many letters past the child's longest
     /// cleanly-spelled word, mirroring the engine's length ladder.
     static let lengthHeadroom = 2

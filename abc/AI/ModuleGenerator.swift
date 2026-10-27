@@ -45,7 +45,10 @@ enum ModuleGenerator {
             list given in the prompt — never invent or modify words. Pick \
             words that fit together under one simple theme a young child \
             understands, and prefer words of similar length so the set feels \
-            evenly difficult.
+            evenly difficult. If the requested theme has few or no matching \
+            words in the list, pick the closest related words available — \
+            and the title must honestly describe the words you actually \
+            picked, never the requested theme alone.
             """
         let trimmedTheme = theme?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let themeLine = trimmedTheme.isEmpty

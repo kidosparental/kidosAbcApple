@@ -72,6 +72,15 @@ enum EmojiVocabulary {
         // Clothes & play
         "cap": "🧢", "jeans": "👖", "mitten": "🧤", "golf": "⛳",
         "dart": "🎯", "medal": "🏅", "trophy": "🏆", "dice": "🎲",
-        "yoyo": "🪀", "puzzle": "🧩", "magic": "🪄", "slide": "🛝"
+        "yoyo": "🪀", "puzzle": "🧩", "magic": "🪄", "slide": "🛝",
+
+        // Counting & shapes — gives "math"-flavored themes real words.
+        "one": "1️⃣", "two": "2️⃣", "three": "3️⃣", "four": "4️⃣",
+        "five": "5️⃣", "six": "6️⃣", "seven": "7️⃣", "eight": "8️⃣",
+        "nine": "9️⃣", "ten": "🔟", "zero": "0️⃣",
+        "circle": "🔵", "square": "🟦", "diamond": "💎",
+
+        // Space & science
+        "planet": "🪐", "earth": "🌍", "tornado": "🌪️"
     ]
 }
