@@ -676,6 +676,10 @@ extension MainView {
         guard let exercise = currentExercise else { return }
         exercise.teachingCount = 0
         forceDragOnce = true
+        // A lesson can fire on a challenge serve (hidden picture). The
+        // re-serve is meant as an easy win, and the lesson just revealed the
+        // picture — so show it here rather than spelling from audio alone.
+        isChallengeServe = false
         scoreForActivity = nil
         isTeachingActive = false
         childID = UUID()
