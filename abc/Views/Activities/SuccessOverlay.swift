@@ -168,10 +168,12 @@ struct SuccessOverlay: View {
                     .fontWeight(.bold)
                 Image(systemName: "play.fill")
             }
+            // Geometry matches KidosActionButtonStyle; the animated glow
+            // background below is this button's intentional celebration twist.
             .font(.title3)
             .foregroundColor(.white)
             .padding(.vertical, 15)
-            .padding(.horizontal, 32)
+            .padding(.horizontal, 30)
             .background(
                 LinearGradient(
                     colors: [

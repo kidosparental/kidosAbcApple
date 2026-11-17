@@ -144,19 +144,10 @@ struct MiniLessonView: View {
                 Button(action: finish) {
                     HStack {
                         Text("Done")
-                            .fontWeight(.bold)
                         Image(systemName: "play.fill")
                     }
-                    .font(.title3)
-                    .foregroundColor(.white)
-                    .padding(.vertical, 15)
-                    .padding(.horizontal, 36)
-                    .background(
-                        LinearGradient(colors: [.green, .green.opacity(0.8)], startPoint: .top, endPoint: .bottom)
-                    )
-                    .clipShape(Capsule())
-                    .shadow(color: .green.opacity(0.5), radius: 12, x: 0, y: 5)
                 }
+                .buttonStyle(KidosActionButtonStyle(color: .green))
             }
             .scaleEffect(celebrateScale)
             .onAppear {

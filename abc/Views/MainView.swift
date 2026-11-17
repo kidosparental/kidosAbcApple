@@ -471,13 +471,8 @@ extension MainView {
                             resetProgress()
                         } label: {
                             Text("Start Over")
-                                .font(.headline)
-                                .foregroundColor(.white)
-                                .padding(.vertical, 12)
-                                .padding(.horizontal, 24)
-                                .background(Color.green)
-                                .clipShape(Capsule())
                         }
+                        .buttonStyle(KidosActionButtonStyle(color: .green))
                         .padding(.top, 8)
                     } else {
                         Image(systemName: "checkmark.circle.fill")
@@ -582,24 +577,15 @@ extension MainView {
         }
     }
 
-    // Helper for consistent buttons
+    // Helper for consistent buttons — styling lives in KidosActionButtonStyle.
     func actionButton(icon: String, color: Color, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
                 Text(label)
-                    .fontWeight(.bold)
                 Image(systemName: icon)
             }
-            .font(.title3)
-            .foregroundColor(.white)
-            .padding(.vertical, 15)
-            .padding(.horizontal, 30)
-            .background(
-                LinearGradient(colors: [color, color.opacity(0.8)], startPoint: .top, endPoint: .bottom)
-            )
-            .clipShape(Capsule())
-            .shadow(color: color.opacity(0.4), radius: 10, x: 0, y: 5)
         }
+        .buttonStyle(KidosActionButtonStyle(color: color))
         .transition(.scale.combined(with: .opacity))
     }
 }

@@ -30,3 +30,28 @@ struct SleepTheme {
         endPoint: .trailing
     )
 }
+
+// MARK: - Buttons
+
+/// The single visual language for big kid-facing action buttons (Try Again,
+/// Next Exercise, Start Over, Done): bold white title3 on a vertical color
+/// gradient capsule with a soft color-matched shadow. Pass the semantic
+/// color — green for "go" actions, orange for "retry".
+struct KidosActionButtonStyle: ButtonStyle {
+    var color: Color = .green
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.title3.weight(.bold))
+            .foregroundColor(.white)
+            .padding(.vertical, 15)
+            .padding(.horizontal, 30)
+            .background(
+                LinearGradient(colors: [color, color.opacity(0.8)], startPoint: .top, endPoint: .bottom)
+            )
+            .clipShape(Capsule())
+            .shadow(color: color.opacity(0.4), radius: 10, x: 0, y: 5)
+            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
