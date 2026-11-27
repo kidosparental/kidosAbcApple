@@ -9,37 +9,6 @@ import SwiftUI
 import SwiftData
 import AVFoundation
 
-// MARK: - Typing Assist (Hints + Teaching)
-
-/// Central tuning knobs for the hint + teaching systems shared by the two
-/// typing activities (`KeyboardTypingView` and `DragAndDropTypingView`).
-/// All of the "magic numbers" for the reward economics live here so they can
-/// be tuned in one place.
-enum TypingAssistConfig {
-    /// Guided teaching mode starts automatically after this many wrong attempts
-    /// on the same word.
-    static let teachAfterWrongAttempts = 5
-
-    /// A solved word always earns at least this much, even after many hints.
-    /// Set to 0 to allow a fully-hinted word to earn nothing.
-    static let minEarnedPoints = 1
-
-    /// Extra points removed from the child's *banked* balance on every hint
-    /// press — on top of halving the word's reward. This is the "punish
-    /// constant use" dial: raise it so hint-spamming drains saved points
-    /// immediately instead of only shrinking a reward that bottoms out at
-    /// `minEarnedPoints`. Defaults to 0 so shipped behavior matches the plain
-    /// "halve the reward" model until you decide to tune it.
-    static let bankPenaltyPerHint = 0
-
-    /// Points a word is worth after `hints` reveals, given a `base` reward.
-    /// Each hint halves the remaining value (integer math — no decimals).
-    static func earnedPoints(base: Int, hints: Int) -> Int {
-        let halved = hints >= Int.bitWidth ? 0 : base >> hints
-        return max(minEarnedPoints, halved)
-    }
-}
-
 // MARK: - Main View
 struct KeyboardTypingView: View {
     @Bindable var exercise: QuizExercise
@@ -52,9 +21,11 @@ struct KeyboardTypingView: View {
 
     @AppStorage("pointsPerCorrectAnswer") private var pointsPerCorrectAnswer: Int = 50
     @AppStorage("points") private var points: Int = 0
+    @AppStorage("showSpeakerGlobal") private var showSpeakerGlobal: Bool = true
 
     // MARK: - State Properties
-    @State private var targetWord = ""
+    /// Shared hint + teaching state machine (see TypingAssist.swift).
+    @State private var assist = TypingAssist()
     @State private var typedText = ""
 
     // Keyboard focus
@@ -62,16 +33,7 @@ struct KeyboardTypingView: View {
 
     // Shake animation for incorrect attempts
     @State private var shakeOffset: CGFloat = 0
-    @State private var wrongAttempts = 0
 
-    // Hint + teaching state
-    /// Number of letters revealed as ghosts (left-to-right, display only).
-    /// Resets per word.
-    @State private var revealedHints = 0
-    /// Number of hint-button presses — this is what halves the points. Kept
-    /// separate from `revealedHints` so skipping past letters the child
-    /// already typed correctly doesn't multi-halve the reward.
-    @State private var hintPresses = 0
     /// Confirmation before spending points on a hint.
     @State private var showHintConfirm = false
     /// Blocks keystrokes while a wrong answer's shake/clear is in flight, so
@@ -80,14 +42,7 @@ struct KeyboardTypingView: View {
     /// The text to snap back to while `inputLocked` — a fixed snapshot, not
     /// the onChange `oldValue`, which would ping-pong between the two values.
     @State private var lockedText = ""
-    /// Once `wrongAttempts` crosses the threshold, guided teaching takes over.
-    @State private var isTeaching = false
-    /// Speaks hint/teaching letters aloud.
-    @State private var assistSpeech = AVSpeechSynthesizer()
-    /// Auto-plays the word once when the exercise appears (like Easy mode).
-    @State private var hasAutoSpoken = false
-    @AppStorage("showSpeakerGlobal") private var showSpeakerGlobal: Bool = true
-    
+
     // Adaptive sizing
     @State private var letterSize: CGFloat = 70
 
@@ -103,6 +58,8 @@ struct KeyboardTypingView: View {
     /// for the next exercise when the user taps Next.
     @State private var keyboardPaused = false
 
+    private var targetWord: String { assist.targetWord }
+
     // MARK: - View Body
     var body: some View {
         GeometryReader { geo in
@@ -117,11 +74,11 @@ struct KeyboardTypingView: View {
             // Teaching banner overlaid so it never consumes layout space from
             // the image/slots. (The hint button lives in MainView's HUD so it
             // lines up with the settings gear; it reaches us via notification.)
-            .overlay(alignment: .top) { teachingBanner }
+            .overlay(alignment: .top) { TeachingBanner(isTeaching: assist.isTeaching) }
             .onAppear {
                 setupGame()
                 calculateLetterSize(for: geo.size)
-                autoSpeakWord()
+                assist.autoSpeakWordOnce(enabled: showSpeakerGlobal)
             }
             .onChange(of: geo.size) { oldSize, newSize in
                 calculateLetterSize(for: newSize)
@@ -170,8 +127,8 @@ struct KeyboardTypingView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .hintRequested)) { _ in
                 // The HUD's lightbulb was tapped.
-                guard !isTeaching, !keyboardPaused else { return }
-                if revealedHints >= targetWord.count {
+                guard !assist.isTeaching, !keyboardPaused else { return }
+                if !assist.canRevealHint {
                     revealNextHint()
                 } else {
                     showHintConfirm = true
@@ -218,7 +175,7 @@ struct KeyboardTypingView: View {
             keyboardHeight = visible
         }
     }
-    
+
     // MARK: - Adaptive Sizing
 
     /// Maximum letters per row before wrapping to a second row
@@ -277,7 +234,7 @@ struct KeyboardTypingView: View {
     }
 
     // MARK: - Layouts
-    
+
     // 📱 Portrait: fixed-size image + slots stacked top-down inside a
     // ScrollView. The keyboard overlays the bottom instead of resizing
     // anything — the image is always 200pt, and on small screens / long words
@@ -302,7 +259,7 @@ struct KeyboardTypingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(.keyboard, edges: .bottom)
     }
-    
+
     // 📺 Landscape: Image Left, Interactive Elements Right.
     // When the keyboard is up we stack vertically (image on top, text boxes
     // below) so the keyboard rests directly beneath the text boxes instead of
@@ -380,7 +337,7 @@ struct KeyboardTypingView: View {
     }
 
     // MARK: - Child Views
-    
+
     private var typingArea: some View {
         VStack(spacing: keyboardHeight > 0 ? 12 : 20) {
             // Letter slots showing typed letters (wraps for long words)
@@ -390,10 +347,10 @@ struct KeyboardTypingView: View {
                         ForEach(range, id: \.self) { index in
                             LetterSlotView(
                                 letter: index < typedText.count ? String(typedText[typedText.index(typedText.startIndex, offsetBy: index)]) : nil,
-                                ghostLetter: ghostLetter(at: index),
+                                ghostLetter: assist.ghostLetter(at: index),
                                 letterSize: letterSize,
                                 isActive: index == typedText.count,
-                                isTeachingTarget: isTeaching && index == typedText.count
+                                isTeachingTarget: assist.isTeaching && index == typedText.count
                             )
                         }
                     }
@@ -442,38 +399,10 @@ struct KeyboardTypingView: View {
                 isTextFieldFocused = true
             }
         }
-        .alert("Show a letter?", isPresented: $showHintConfirm) {
-            Button("Show a letter") { revealNextHint() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Using a hint cuts the points you'll earn for this word in half.")
-        }
+        .hintConfirmAlert(isPresented: $showHintConfirm) { revealNextHint() }
     }
 
-    // MARK: - Floating Assist Controls (Teaching banner)
-
-    @ViewBuilder
-    private var teachingBanner: some View {
-        if isTeaching {
-            Label("Let's spell it together — tap the glowing letter.", systemImage: "hand.point.up.left.fill")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color(hex: "FFE0B2"))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Capsule().fill(Color(hex: "4E342E").opacity(0.7)))
-                .padding(.top, 8)
-                .transition(.move(edge: .top).combined(with: .opacity))
-        }
-    }
-
-    /// The dimmed "ghost" letter to show in an as-yet-unfilled slot: revealed
-    /// hint letters (left-to-right), plus every letter while teaching.
-    private func ghostLetter(at index: Int) -> String? {
-        guard index >= typedText.count, index < targetWord.count else { return nil }
-        guard isTeaching || index < revealedHints else { return nil }
-        let char = targetWord[targetWord.index(targetWord.startIndex, offsetBy: index)]
-        return String(char)
-    }
+    // MARK: - Hints + Teaching
 
     /// Longest prefix of `typedText` that matches the target word.
     private var correctPrefix: String {
@@ -486,7 +415,7 @@ struct KeyboardTypingView: View {
     }
 
     private func revealNextHint() {
-        guard revealedHints < targetWord.count else { return }
+        guard assist.canRevealHint else { return }
 
         // Keep the letters the child already got right; drop the wrong ones.
         let keep = correctPrefix
@@ -496,89 +425,32 @@ struct KeyboardTypingView: View {
             }
         }
 
-        // Reveal the next letter the child doesn't have yet — never re-reveal
-        // something they already typed correctly.
-        revealedHints = min(targetWord.count, max(revealedHints, keep.count) + 1)
-        hintPresses += 1
-
-        // Optional "constant punishment" dial: drain banked points per press.
-        if TypingAssistConfig.bankPenaltyPerHint > 0 {
-            points = max(0, points - TypingAssistConfig.bankPenaltyPerHint)
-        }
-
-        // Speak the newly revealed letter.
-        speakLetter(targetWord[targetWord.index(targetWord.startIndex, offsetBy: revealedHints - 1)])
-
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        assist.revealHint(correctPrefixLength: keep.count, bankedPoints: &points)
         isTextFieldFocused = true
-    }
-
-    private func speakLetter(_ char: Character) {
-        if assistSpeech.isSpeaking { assistSpeech.stopSpeaking(at: .immediate) }
-        let utterance = AVSpeechUtterance(string: String(char).lowercased())
-        utterance.voice = AVSpeechSynthesisVoice(language: exercise.languageCode ?? "en-US")
-        utterance.rate = 0.4
-        utterance.pitchMultiplier = 1.1
-        utterance.volume = 1.0
-        assistSpeech.speak(utterance)
-    }
-
-    /// Speak the whole word once when a new exercise appears, like Easy mode's
-    /// auto-play. Gated by the Show Speaker Button setting so parents who hide
-    /// the speaker (to make spelling harder) don't get the word read aloud.
-    private func autoSpeakWord() {
-        guard showSpeakerGlobal, !hasAutoSpoken,
-              let answer = exercise.answer, !answer.isEmpty else { return }
-        hasAutoSpoken = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            if assistSpeech.isSpeaking { assistSpeech.stopSpeaking(at: .immediate) }
-            let utterance = AVSpeechUtterance(string: answer.lowercased())
-            utterance.voice = AVSpeechSynthesisVoice(language: exercise.languageCode ?? "en-US")
-            utterance.rate = 0.4
-            utterance.pitchMultiplier = 1.1
-            utterance.volume = 1.0
-            assistSpeech.speak(utterance)
-        }
     }
 
     private func enterTeachingMode() {
-        guard !isTeaching else { return }
-        exercise.teachingCount += 1
-        // Second escalation on this word: inline teaching didn't stick last
-        // time, so hand off to the mini-lesson instead of ghosting the word
-        // again. Stop cleanly — no teaching state, no finishCB.
-        if exercise.teachingCount >= 2 {
-            if assistSpeech.isSpeaking { assistSpeech.stopSpeaking(at: .immediate) }
+        guard !assist.isTeaching else { return }
+        switch assist.escalateTeaching(for: exercise) {
+        case .lessonSuggested:
+            // Hand off to the mini-lesson — stop cleanly, keyboard down.
             keyboardPaused = true
             isTextFieldFocused = false
             dismissAllKeyboards()
-            NotificationCenter.default.post(name: .lessonSuggested, object: exercise)
-            return
+        case .teachingStarted:
+            inputLocked = false
+            typedText = ""
+            isTextFieldFocused = true
         }
-        isTeaching = true
-        // Let the HUD hide its hint button for the rest of this word.
-        NotificationCenter.default.post(name: .teachingDidStart, object: nil)
-        inputLocked = false
-        typedText = ""
-        // Teaching reveals the whole word, so this word earns the floor amount.
-        revealedHints = targetWord.count
-        hintPresses = max(hintPresses, Int.bitWidth)
-        // Nudge the first letter.
-        if let first = targetWord.first { speakLetter(first) }
-        isTextFieldFocused = true
     }
 
     // MARK: - Game Logic
 
     private func setupGame() {
-        targetWord = (exercise.answer ?? "").uppercased()
+        assist.start(word: (exercise.answer ?? "").uppercased(), languageCode: exercise.languageCode)
         typedText = ""
-        wrongAttempts = 0
         shakeOffset = 0
-        revealedHints = 0
-        hintPresses = 0
         inputLocked = false
-        isTeaching = false
     }
 
     private func handleTextChange(from oldValue: String, to newValue: String) {
@@ -598,7 +470,7 @@ struct KeyboardTypingView: View {
 
         // In teaching mode, only accept the correct next letter so the child
         // builds the word one right letter at a time. Wrong keys are ignored.
-        if isTeaching {
+        if assist.isTeaching {
             handleTeachingInput(filtered)
             return
         }
@@ -628,8 +500,7 @@ struct KeyboardTypingView: View {
                 checkAnswer()
             } else {
                 // Speak the next letter to prompt them.
-                let nextIndex = targetWord.index(targetWord.startIndex, offsetBy: typedText.count)
-                speakLetter(targetWord[nextIndex])
+                assist.speakLetter(assist.letter(at: typedText.count))
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
             }
         } else {
@@ -647,19 +518,11 @@ struct KeyboardTypingView: View {
             // Tell any other view in the hierarchy that an activity just
             // succeeded so they can drop their own keyboards.
             NotificationCenter.default.post(name: .activityDidSucceed, object: nil)
-            finishCB(ActivityOutcome(
-                score: TypingAssistConfig.earnedPoints(base: pointsPerCorrectAnswer, hints: hintPresses),
-                hintPresses: hintPresses,
-                wrongAttempts: wrongAttempts,
-                usedTeaching: isTeaching
-            ))
+            finishCB(assist.outcome(basePoints: pointsPerCorrectAnswer))
         } else {
-            // Wrong answer - shake animation
-            wrongAttempts += 1
-            exercise.recordIncorrectAttempt()
-
-            // Escalate to guided teaching once they've struggled enough.
-            if wrongAttempts >= TypingAssistConfig.teachAfterWrongAttempts {
+            // Wrong answer — escalate to guided teaching once they've
+            // struggled enough.
+            if assist.registerWrongAttempt(on: exercise) {
                 enterTeachingMode()
                 return
             }
@@ -672,24 +535,9 @@ struct KeyboardTypingView: View {
             // Error haptic
             let generator = UINotificationFeedbackGenerator()
             generator.notificationOccurred(.error)
-            
-            withAnimation(.spring(response: 0.15, dampingFraction: 0.2)) {
-                shakeOffset = 10
-            }
-            
-            // Shake back and forth
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                withAnimation(.spring(response: 0.15, dampingFraction: 0.2)) {
-                    shakeOffset = -10
-                }
-            }
-            
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                withAnimation(.spring(response: 0.15, dampingFraction: 0.2)) {
-                    shakeOffset = 0
-                }
-            }
-            
+
+            TypingAssist.shake { shakeOffset = $0 }
+
             // Clear typed text once the shake is done so the user immediately
             // sees the slots empty and ready for another attempt. Unlock
             // first — the locked guard would otherwise swallow this clear too.
@@ -718,7 +566,6 @@ struct LetterSlotView: View {
     var isTeachingTarget: Bool = false
 
     @State private var pulseAnimation = false
-    @State private var teachGlow = false
 
     var body: some View {
         ZStack {
@@ -741,15 +588,7 @@ struct LetterSlotView: View {
 
             // Teaching target glow
             if isTeachingTarget {
-                RoundedRectangle(cornerRadius: letterSize * 0.21)
-                    .stroke(Color(hex: "FFD54F"), lineWidth: 4)
-                    .shadow(color: Color(hex: "FFD54F").opacity(0.9), radius: teachGlow ? 12 : 4)
-                    .opacity(teachGlow ? 1.0 : 0.5)
-                    .onAppear {
-                        withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) {
-                            teachGlow = true
-                        }
-                    }
+                TeachingGlowBorder(cornerRadius: letterSize * 0.21)
             }
 
             // Pulsing cursor for active slot
