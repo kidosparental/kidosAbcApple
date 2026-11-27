@@ -442,7 +442,7 @@ struct OnboardingView: View {
                                 icon: "checklist",
                                 iconColor: .purple,
                                 title: "Default Multiple Choice Curriculum",
-                                subtitle: "20 modules with easy / medium / hard exercises"
+                                subtitle: "20 modules with picture-match and spelling exercises"
                             )
 
                             curriculumChoiceButton(
@@ -897,7 +897,6 @@ struct OnboardingView: View {
 
             // Precompute resources for multiple-choice generation
             let allAssets = Array(Set(curriculum.flatMap { $0.words.map { $0.asset } }))
-            let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map { String($0) }
 
             // Pick a sensible medium-difficulty exercise type for MC curriculum
             let mediumType: ExerciseType
@@ -940,57 +939,33 @@ struct OnboardingView: View {
                     }
 
                 case .defaultMultipleChoice:
-                    // Easy module: random letter audio → letter MC
+                    // Easy module: word text → picture MC
                     let easyModule = ensureModule(
                         title: "\(level.title) — Easy",
-                        order: (level.id - 1) * 3,
+                        order: (level.id - 1) * 2,
                         difficulty: .easy
                     ) { if $0 { addedModules += 1 } }
 
-                    for _ in 0..<level.words.count {
-                        let targetLetter = alphabet.randomElement() ?? "A"
-                        let easyDistractors = alphabet.filter { $0 != targetLetter }.shuffled().prefix(3)
-                        let easyOptions = (Array(easyDistractors) + [targetLetter]).shuffled()
+                    for wordItem in level.words {
+                        let easyDistractors = allAssets.filter { $0 != wordItem.asset }.shuffled().prefix(3)
+                        let easyOptions = (Array(easyDistractors) + [wordItem.asset]).shuffled()
                         let easyExercise = QuizExercise(
-                            questionAssetImg: nil,
+                            questionAssetImg: wordItem.asset,
                             hint: nil,
-                            answer: targetLetter,
+                            answer: wordItem.display,
                             languageCode: selectedLanguageForGuessing,
                             options: easyOptions,
-                            questionFomat: QuestionFormat(showPicture: false, showSpeaker: true, exerciseTypeRaw: .audioToLetter),
+                            questionFomat: QuestionFormat(showPicture: false, showSpeaker: false, exerciseTypeRaw: .wordToPicture),
                             module: easyModule
                         )
                         modelContext.insert(easyExercise)
                         addedExercises += 1
                     }
 
-                    // Medium module: word text → picture MC
-                    let mediumModule = ensureModule(
-                        title: "\(level.title) — Medium",
-                        order: (level.id - 1) * 3 + 1,
-                        difficulty: .medium
-                    ) { if $0 { addedModules += 1 } }
-
-                    for wordItem in level.words {
-                        let hardDistractors = allAssets.filter { $0 != wordItem.asset }.shuffled().prefix(3)
-                        let mediumOptions = (Array(hardDistractors) + [wordItem.asset]).shuffled()
-                        let mediumExercise = QuizExercise(
-                            questionAssetImg: wordItem.asset,
-                            hint: nil,
-                            answer: wordItem.display,
-                            languageCode: selectedLanguageForGuessing,
-                            options: mediumOptions,
-                            questionFomat: QuestionFormat(showPicture: false, showSpeaker: false, exerciseTypeRaw: .wordToPicture),
-                            module: mediumModule
-                        )
-                        modelContext.insert(mediumExercise)
-                        addedExercises += 1
-                    }
-
                     // Hard module: typing/drag spelling
                     let hardModule = ensureModule(
                         title: "\(level.title) — Hard",
-                        order: (level.id - 1) * 3 + 2,
+                        order: (level.id - 1) * 2 + 1,
                         difficulty: .hard
                     ) { if $0 { addedModules += 1 } }
 
@@ -1054,48 +1029,6 @@ struct OnboardingView: View {
         }
     }
 }
-
-// MARK: - Difficulty Enum
-
-enum Difficulty: String, CaseIterable {
-    case easy = "Easy"
-    case medium = "Medium"
-    case hard = "Hard"
-    
-    var description: String {
-        switch self {
-        case .easy:
-            return "Simplified exercises with extra hints"
-        case .medium:
-            return "Balanced challenge for most learners"
-        case .hard:
-            return "Advanced exercises with minimal help"
-        }
-    }
-    
-    var icon: String {
-        switch self {
-        case .easy:
-            return "hand.thumbsup.fill"
-        case .medium:
-            return "star.fill"
-        case .hard:
-            return "flame.fill"
-        }
-    }
-    
-    var color: Color {
-        switch self {
-        case .easy:
-            return .green
-        case .medium:
-            return .orange
-        case .hard:
-            return .red
-        }
-    }
-}
-
 
 // MARK: - Preview
 

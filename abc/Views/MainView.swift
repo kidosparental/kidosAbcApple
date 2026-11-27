@@ -187,6 +187,7 @@ struct MainView: View {
             // and shrinking the exercise image.
             .ignoresSafeArea(.keyboard)
             .onAppear {
+                purgeLegacyLetterExercises()
                 // Only generate if we haven't already (preserves state on tab switch)
                 if currentExercise == nil {
                     generateNewActivity()
@@ -421,9 +422,9 @@ extension MainView {
                             }
                         }
                     case .audioToLetter:
-                        AudioToLetterView(exercise: exercise) { outcome in
-                            handleActivityCompletion(outcome)
-                        }
+                        // Legacy decode-only case — stored instances are
+                        // purged at launch, so this never serves.
+                        Color.clear
                     case .wordToPicture:
                         WordToPictureView(exercise: exercise) { outcome in
                             handleActivityCompletion(outcome)
@@ -740,7 +741,8 @@ extension MainView {
         var snapshots: [ExerciseSnapshot] = []
         for (moduleIndex, module) in activeModules.enumerated() {
             for (position, exercise) in module.exercises.enumerated() {
-                guard let answer = exercise.answer, !answer.isEmpty else { continue }
+                guard let answer = exercise.answer, !answer.isEmpty,
+                      exercise.questionFormat.exerciseTypeRaw != .audioToLetter else { continue }
                 snapshots.append(ExerciseSnapshot(
                     index: flat.count,
                     answer: answer,
@@ -852,6 +854,22 @@ extension MainView {
         return pool[currentModuleIndex]
     }
     
+    /// One-time cleanup for stores created before the "Listen & Pick Letter"
+    /// mode was removed (build 10): delete its exercises, and delete any
+    /// module that contained nothing else (the old "— Easy" letter modules).
+    /// The enum case itself survives only so this data decodes at all.
+    private func purgeLegacyLetterExercises() {
+        let legacy = exercises.filter { $0.questionFormat.exerciseTypeRaw == .audioToLetter }
+        guard !legacy.isEmpty else { return }
+        // Judge modules before deleting their exercises, while the
+        // relationship still holds the full set.
+        let emptiedModules = Set(legacy.compactMap { $0.module }).filter { module in
+            module.exercises.allSatisfy { $0.questionFormat.exerciseTypeRaw == .audioToLetter }
+        }
+        for exercise in legacy { modelContext.delete(exercise) }
+        for module in emptiedModules { modelContext.delete(module) }
+    }
+
     // Reset progress to start over. In restricted-practice mode, only the
     // exercises in the active set get reset so other modules aren't disturbed.
     private func resetProgress() {

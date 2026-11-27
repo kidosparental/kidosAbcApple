@@ -13,8 +13,9 @@ enum PlayDifficulty: String, CaseIterable, Identifiable {
     /// based on the child's mastery instead of a fixed difficulty.
     case auto
     case all
+    /// Picture matching. (Was the "Listen & Pick Letter" tier until that mode
+    /// was removed; a stored "medium" selection falls back via rawValue init.)
     case easy
-    case medium
     case hard
 
     var id: String { rawValue }
@@ -24,7 +25,6 @@ enum PlayDifficulty: String, CaseIterable, Identifiable {
         case .auto: return "Auto"
         case .all: return "All"
         case .easy: return "Easy"
-        case .medium: return "Medium"
         case .hard: return "Hard"
         }
     }
@@ -34,16 +34,14 @@ enum PlayDifficulty: String, CaseIterable, Identifiable {
         case .auto: return "wand.and.stars"
         case .all: return "shuffle"
         case .easy: return "hand.thumbsup.fill"
-        case .medium: return "star.fill"
         case .hard: return "flame.fill"
         }
     }
 
     func includes(_ type: ExerciseType) -> Bool {
         switch self {
-        case .auto, .all: return true
-        case .easy: return type == .audioToLetter
-        case .medium: return type == .wordToPicture
+        case .auto, .all: return type != .audioToLetter
+        case .easy: return type == .wordToPicture
         case .hard: return type == .keyboard || type == .dragAndDrop
         }
     }
@@ -66,8 +64,15 @@ struct ActivityOutcome {
 enum ExerciseType: String, Codable, CaseIterable {
     case keyboard = "Keyboard Typing"
     case dragAndDrop = "Drag & Drop"
+    /// Removed mode. The case exists only so stores saved before build 10
+    /// still decode — nothing creates or serves it, it's excluded from
+    /// `allCases`, and MainView purges stored instances at launch.
     case audioToLetter = "Listen & Pick Letter"
     case wordToPicture = "Word to Picture"
+
+    /// The playable/creatable types; hides the legacy decode-only case from
+    /// every `allCases`-driven UI (e.g. the exercise type grid).
+    static var allCases: [ExerciseType] { [.keyboard, .dragAndDrop, .wordToPicture] }
 
     var icon: String {
         switch self {
@@ -138,7 +143,7 @@ final class QuizExercise {
 
     var answer: String?
 
-    // Multiple choice options (used for audioToLetter and wordToPicture exercises)
+    // Multiple choice options (used for wordToPicture exercises)
     var options: [String]?
 
     // Statistics tracking

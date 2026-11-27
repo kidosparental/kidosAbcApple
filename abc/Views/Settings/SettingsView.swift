@@ -64,7 +64,6 @@ struct SettingsView: View {
         }
         let order: [ModuleGroup] = [
             .difficulty(.easy),
-            .difficulty(.medium),
             .difficulty(.hard),
             .mixed,
             .custom
@@ -176,7 +175,7 @@ struct SettingsView: View {
             } header: {
                 Text("Game Type")
             } footer: {
-                Text("Auto picks the right exercise for your child and brings back tricky words. Easy = listen & pick a letter. Medium = pick the matching picture. Hard = spell the word with the chosen input — drag & drop (easier), keyboard (harder), or a mix of both.")
+                Text("Auto picks the right exercise for your child and brings back tricky words. Easy = pick the matching picture. Hard = spell the word with the chosen input — drag & drop (easier), keyboard (harder), or a mix of both.")
             }
 
             // On-device AI word-set generation. Renders nothing on devices
@@ -226,12 +225,6 @@ struct SettingsView: View {
                     generateDefaultModules(for: .easy)
                 } label: {
                     Label("Add Default Easy Modules", systemImage: PlayDifficulty.easy.icon)
-                }
-
-                Button {
-                    generateDefaultModules(for: .medium)
-                } label: {
-                    Label("Add Default Medium Modules", systemImage: PlayDifficulty.medium.icon)
                 }
 
                 Button {
@@ -422,7 +415,7 @@ struct SettingsView: View {
     }
 
     /// Deletes every module that lives under the given header group (Easy /
-    /// Medium / Hard / Mixed) — covers defaults *and* anything custom the
+    /// Hard / Mixed) — covers defaults *and* anything custom the
     /// user added under that difficulty. Cascade delete on `exercises`
     /// removes their exercises too.
     private func clearGroup(_ group: ModuleGroup) {
@@ -463,12 +456,10 @@ struct SettingsView: View {
         let titleSuffix: String
         switch difficulty {
         case .easy: titleSuffix = " — Easy"
-        case .medium: titleSuffix = " — Medium"
         case .hard: titleSuffix = " — Hard"
         case .all, .auto: titleSuffix = ""
         }
 
-        let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map { String($0) }
         let allAssets = Array(Set(curriculum.flatMap { $0.words.map { $0.asset } }))
 
         var addedModules = 0
@@ -494,29 +485,6 @@ struct SettingsView: View {
 
             switch difficulty {
             case .easy:
-                // Random letter audio → letter multiple-choice
-                for _ in 0..<level.words.count {
-                    let target = alphabet.randomElement() ?? "A"
-                    let distractors = alphabet.filter { $0 != target }.shuffled().prefix(3)
-                    let options = (Array(distractors) + [target]).shuffled()
-                    let exercise = QuizExercise(
-                        questionAssetImg: nil,
-                        hint: nil,
-                        answer: target,
-                        languageCode: selectedLanguageForGuessing,
-                        options: options,
-                        questionFomat: QuestionFormat(
-                            showPicture: false,
-                            showSpeaker: true,
-                            exerciseTypeRaw: .audioToLetter
-                        ),
-                        module: module
-                    )
-                    modelContext.insert(exercise)
-                    addedExercises += 1
-                }
-
-            case .medium:
                 // Word text → picture multiple-choice
                 for wordItem in level.words {
                     let exists = module.exercises.contains {

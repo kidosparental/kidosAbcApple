@@ -63,7 +63,7 @@ struct AdaptiveEngineTests {
     @Test func frustrationGuardServesMasteredShortWord() {
         let pool = [
             snapshot(index: 0, answer: "elephant", moduleOrder: 0, position: 0),              // frontier word
-            snapshot(index: 1, answer: "cat", type: .audioToLetter, correct: 3, streak: 3),   // mastered, easy, short
+            snapshot(index: 1, answer: "cat", type: .wordToPicture, correct: 3, streak: 3),   // mastered, easy, short
             snapshot(index: 2, answer: "banana", correct: 3, streak: 3)                       // mastered, longer
         ]
         var signals = SessionSignals()
@@ -225,7 +225,7 @@ struct AdaptiveEngineTests {
         signals.recentTypes = [.keyboard, .keyboard, .keyboard]
         let pool = [
             snapshot(index: 0, answer: "cat", type: .keyboard, moduleOrder: 0, position: 0),
-            snapshot(index: 1, answer: "dog", type: .audioToLetter, moduleOrder: 0, position: 1)
+            snapshot(index: 1, answer: "dog", type: .wordToPicture, moduleOrder: 0, position: 1)
         ]
         var rng = FixedRandomNumberGenerator(value: rollAboveReviewChance)
 

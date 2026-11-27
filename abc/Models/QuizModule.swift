@@ -13,7 +13,8 @@ class QuizModule {
     var title: String
     var order: Int
 
-    // Raw value of PlayDifficulty (.easy, .medium, .hard, or nil for legacy/mixed modules)
+    // Raw value of PlayDifficulty (.easy, .hard, or nil for legacy/mixed modules —
+    // old stores may also hold "medium", which no longer maps to a case)
     var difficulty: String?
 
     /// True for modules the user created themselves via "Add Module". These are
@@ -55,7 +56,6 @@ class QuizModule {
         for exercise in exercises {
             let type = exercise.questionFormat.exerciseTypeRaw
             if PlayDifficulty.easy.includes(type) { set.insert(.easy) }
-            else if PlayDifficulty.medium.includes(type) { set.insert(.medium) }
             else if PlayDifficulty.hard.includes(type) { set.insert(.hard) }
         }
         return set
@@ -73,7 +73,6 @@ class QuizModule {
         for exercise in exercises {
             let type = exercise.questionFormat.exerciseTypeRaw
             if PlayDifficulty.easy.includes(type) { counts[.easy, default: 0] += 1 }
-            else if PlayDifficulty.medium.includes(type) { counts[.medium, default: 0] += 1 }
             else if PlayDifficulty.hard.includes(type) { counts[.hard, default: 0] += 1 }
         }
         return counts.max(by: { $0.value < $1.value })?.key ?? .hard

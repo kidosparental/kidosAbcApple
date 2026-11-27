@@ -293,9 +293,6 @@ struct AddExerciseView: View {
         case asset, camera, library
     }
 
-    /// Listen & Pick has no picture; every other type shows one.
-    private var needsImage: Bool { exerciseType != .audioToLetter }
-
     /// Word to Picture answers must be bundled assets — the picture grid at
     /// play time renders options via `Image(asset)`, which can't load photos
     /// saved to Documents.
@@ -320,64 +317,49 @@ struct AddExerciseView: View {
                     Text("Type")
                 }
 
-                if needsImage {
-                    if allowsPhotoSources {
-                        Section {
-                            Picker("Image Source", selection: $imageSource) {
-                                Label("Photo Library", systemImage: "photo.on.rectangle")
-                                    .tag(ImageSource.library)
-                                Label("Camera", systemImage: "camera")
-                                    .tag(ImageSource.camera)
-                                Label("App Pictures", systemImage: "photo.stack")
-                                    .tag(ImageSource.asset)
-                            }
-                            .pickerStyle(.segmented)
-                        } header: {
-                            Text("Question Image")
+                if allowsPhotoSources {
+                    Section {
+                        Picker("Image Source", selection: $imageSource) {
+                            Label("Photo Library", systemImage: "photo.on.rectangle")
+                                .tag(ImageSource.library)
+                            Label("Camera", systemImage: "camera")
+                                .tag(ImageSource.camera)
+                            Label("App Pictures", systemImage: "photo.stack")
+                                .tag(ImageSource.asset)
                         }
+                        .pickerStyle(.segmented)
+                    } header: {
+                        Text("Question Image")
+                    }
 
-                        Section {
-                            switch imageSource {
-                            case .asset:
-                                assetSourceView
-                            case .camera:
-                                cameraSourceView
-                            case .library:
-                                librarySourceView
-                            }
-                        }
-                    } else {
-                        Section {
+                    Section {
+                        switch imageSource {
+                        case .asset:
                             assetSourceView
-                        } header: {
-                            Text("Answer Picture")
-                        } footer: {
-                            Text("The picture is the correct answer — three distractor pictures are added automatically.")
+                        case .camera:
+                            cameraSourceView
+                        case .library:
+                            librarySourceView
                         }
+                    }
+                } else {
+                    Section {
+                        assetSourceView
+                    } header: {
+                        Text("Answer Picture")
+                    } footer: {
+                        Text("The picture is the correct answer — three distractor pictures are added automatically.")
                     }
                 }
 
                 Section {
-                    if exerciseType == .audioToLetter {
-                        TextField("Letter", text: $answer)
-                            .textInputAutocapitalization(.characters)
-                            .submitLabel(.done)
-                            .onSubmit {
-                                if canAddExercise { addExercise() }
-                            }
-                    } else {
-                        TextField(exerciseType == .wordToPicture ? "Word shown to the child" : "Answer", text: $answer)
-                            .submitLabel(.done)
-                            .onSubmit {
-                                if canAddExercise { addExercise() }
-                            }
-                    }
+                    TextField(exerciseType == .wordToPicture ? "Word shown to the child" : "Answer", text: $answer)
+                        .submitLabel(.done)
+                        .onSubmit {
+                            if canAddExercise { addExercise() }
+                        }
                 } header: {
                     Text("Answer")
-                } footer: {
-                    if exerciseType == .audioToLetter {
-                        Text("One letter. The app speaks it and builds four letter choices automatically.")
-                    }
                 }
             }
             .navigationTitle("Add Exercise")
@@ -477,8 +459,7 @@ struct AddExerciseView: View {
     private var canAddExercise: Bool {
         switch exerciseType {
         case .audioToLetter:
-            // Exactly one letter — the app builds the choices from it.
-            return trimmedAnswer.count == 1 && trimmedAnswer.first!.isLetter
+            return false // legacy decode-only case, not creatable
         case .wordToPicture:
             // The picture IS the answer, so it must resolve to a bundled asset.
             return !trimmedAnswer.isEmpty && UIImage(named: trimmedAssetName) != nil
@@ -498,13 +479,11 @@ struct AddExerciseView: View {
     private func addExercise() {
         let imagePath: String?
         var options: [String]? = nil
-        var finalAnswer = trimmedAnswer
+        let finalAnswer = trimmedAnswer
 
         switch exerciseType {
         case .audioToLetter:
-            imagePath = nil
-            finalAnswer = finalAnswer.uppercased()
-            options = CustomExerciseBuilder.letterOptions(for: finalAnswer)
+            imagePath = nil // legacy decode-only case, not creatable
 
         case .wordToPicture:
             imagePath = trimmedAssetName
@@ -587,9 +566,6 @@ struct EditExerciseView: View {
         _assetName = State(initialValue: exercise.questionAssetImg ?? "")
     }
 
-    /// Listen & Pick has no picture; every other type shows one.
-    private var needsImage: Bool { exerciseType != .audioToLetter }
-
     /// Word to Picture answers must be bundled assets — the picture grid at
     /// play time renders options via `Image(asset)`, which can't load photos
     /// saved to Documents.
@@ -608,7 +584,7 @@ struct EditExerciseView: View {
     private var canSave: Bool {
         switch exerciseType {
         case .audioToLetter:
-            return trimmedAnswer.count == 1 && trimmedAnswer.first!.isLetter
+            return false // legacy decode-only case, not editable into
         case .wordToPicture:
             guard !trimmedAnswer.isEmpty else { return false }
             if hasChangedImage {
@@ -641,87 +617,72 @@ struct EditExerciseView: View {
                     Text("Type")
                 }
 
-                if needsImage {
-                    if allowsPhotoSources {
-                        Section {
-                            Picker("Image Source", selection: $imageSource) {
-                                Label("Photo Library", systemImage: "photo.on.rectangle")
-                                    .tag(ImageSource.library)
-                                Label("Camera", systemImage: "camera")
-                                    .tag(ImageSource.camera)
-                                Label("App Pictures", systemImage: "photo.stack")
-                                    .tag(ImageSource.asset)
-                            }
-                            .pickerStyle(.segmented)
-                            .onChange(of: imageSource) { _, _ in
-                                hasChangedImage = true
-                            }
-                        } header: {
-                            Text("Question Image")
-                        }
-                    }
-
+                if allowsPhotoSources {
                     Section {
-                        // Show current image if not changed
-                        if !hasChangedImage, let currentImagePath = exercise.questionAssetImg {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("Current Image")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-
-                                if let image = loadImage(from: currentImagePath) {
-                                    image
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(maxHeight: 200)
-                                        .cornerRadius(8)
-                                } else {
-                                    Label(currentImagePath, systemImage: "photo")
-                                        .font(.subheadline)
-                                }
-                            }
+                        Picker("Image Source", selection: $imageSource) {
+                            Label("Photo Library", systemImage: "photo.on.rectangle")
+                                .tag(ImageSource.library)
+                            Label("Camera", systemImage: "camera")
+                                .tag(ImageSource.camera)
+                            Label("App Pictures", systemImage: "photo.stack")
+                                .tag(ImageSource.asset)
                         }
-
-                        switch imageSource {
-                        case .asset:
-                            assetSourceView
-                        case .camera:
-                            cameraSourceView
-                        case .library:
-                            librarySourceView
+                        .pickerStyle(.segmented)
+                        .onChange(of: imageSource) { _, _ in
+                            hasChangedImage = true
                         }
                     } header: {
-                        if !allowsPhotoSources {
-                            Text("Answer Picture")
-                        }
-                    } footer: {
-                        if !allowsPhotoSources {
-                            Text("The picture is the correct answer — three distractor pictures are added automatically.")
-                        }
+                        Text("Question Image")
                     }
                 }
 
                 Section {
-                    if exerciseType == .audioToLetter {
-                        TextField("Letter", text: $answer)
-                            .textInputAutocapitalization(.characters)
-                            .submitLabel(.done)
-                            .onSubmit {
-                                saveChanges()
+                    // Show current image if not changed
+                    if !hasChangedImage, let currentImagePath = exercise.questionAssetImg {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Current Image")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+
+                            if let image = loadImage(from: currentImagePath) {
+                                image
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(maxHeight: 200)
+                                    .cornerRadius(8)
+                            } else {
+                                Label(currentImagePath, systemImage: "photo")
+                                    .font(.subheadline)
                             }
-                    } else {
-                        TextField(exerciseType == .wordToPicture ? "Word shown to the child" : "Answer", text: $answer)
-                            .submitLabel(.done)
-                            .onSubmit {
-                                saveChanges()
-                            }
+                        }
+                    }
+
+                    switch imageSource {
+                    case .asset:
+                        assetSourceView
+                    case .camera:
+                        cameraSourceView
+                    case .library:
+                        librarySourceView
                     }
                 } header: {
-                    Text("Answer")
-                } footer: {
-                    if exerciseType == .audioToLetter {
-                        Text("One letter. The app speaks it and builds four letter choices automatically.")
+                    if !allowsPhotoSources {
+                        Text("Answer Picture")
                     }
+                } footer: {
+                    if !allowsPhotoSources {
+                        Text("The picture is the correct answer — three distractor pictures are added automatically.")
+                    }
+                }
+
+                Section {
+                    TextField(exerciseType == .wordToPicture ? "Word shown to the child" : "Answer", text: $answer)
+                        .submitLabel(.done)
+                        .onSubmit {
+                            saveChanges()
+                        }
+                } header: {
+                    Text("Answer")
                 }
             }
             .navigationTitle("Edit Exercise")
@@ -826,25 +787,14 @@ struct EditExerciseView: View {
         guard canSave else { return }
 
         let typeChanged = exerciseType != exercise.questionFormat.exerciseTypeRaw
-        var finalAnswer = trimmedAnswer
-        if exerciseType == .audioToLetter {
-            finalAnswer = finalAnswer.uppercased()
-        }
-        let answerChanged = finalAnswer != (exercise.answer ?? "")
+        let finalAnswer = trimmedAnswer
 
         exercise.answer = finalAnswer
         // Replace the whole format so showPicture/showSpeaker track the type.
         exercise.questionFormat = CustomExerciseBuilder.questionFormat(for: exerciseType)
 
         // Update image
-        if exerciseType == .audioToLetter {
-            // Letters have no picture — drop any stored one.
-            if let oldPath = exercise.questionAssetImg,
-               !isAssetCatalogImage(oldPath) {
-                deleteImageFromDocuments(oldPath)
-            }
-            exercise.questionAssetImg = nil
-        } else if hasChangedImage {
+        if hasChangedImage {
             // Delete old image file if it exists
             if let oldPath = exercise.questionAssetImg,
                !isAssetCatalogImage(oldPath) {
@@ -871,16 +821,12 @@ struct EditExerciseView: View {
         // Regenerate multiple-choice options where needed. The nil/empty check
         // also self-heals custom exercises created before options existed.
         switch exerciseType {
-        case .audioToLetter:
-            if typeChanged || answerChanged || (exercise.options?.isEmpty ?? true) {
-                exercise.options = CustomExerciseBuilder.letterOptions(for: finalAnswer)
-            }
         case .wordToPicture:
             if typeChanged || hasChangedImage || (exercise.options?.isEmpty ?? true),
                let asset = exercise.questionAssetImg {
                 exercise.options = CustomExerciseBuilder.pictureOptions(for: asset)
             }
-        case .keyboard, .dragAndDrop:
+        case .keyboard, .dragAndDrop, .audioToLetter:
             exercise.options = nil
         }
 
@@ -1028,8 +974,6 @@ struct ExerciseTypeGrid: View {
 /// used by the default-curriculum generator in SettingsView so custom
 /// exercises behave identically at play time.
 enum CustomExerciseBuilder {
-    static let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map(String.init)
-
     /// Every picture bundled in the asset catalog, derived from the curriculum
     /// word lists (asset names are shared across languages).
     static let allBundledAssets: [String] = {
@@ -1038,14 +982,6 @@ enum CustomExerciseBuilder {
         }
         return Array(Set(names)).sorted()
     }()
-
-    /// Four letter choices for a Listen & Pick exercise: the target letter
-    /// plus three random distractors, shuffled.
-    static func letterOptions(for answer: String) -> [String] {
-        let target = answer.uppercased()
-        let distractors = alphabet.filter { $0 != target }.shuffled().prefix(3)
-        return (Array(distractors) + [target]).shuffled()
-    }
 
     /// Four picture choices for a Word to Picture exercise: the answer asset
     /// plus three random distractor assets, shuffled.
@@ -1056,7 +992,7 @@ enum CustomExerciseBuilder {
 
     static func questionFormat(for type: ExerciseType) -> QuestionFormat {
         switch type {
-        case .audioToLetter:
+        case .audioToLetter: // legacy decode-only case, never built
             return QuestionFormat(showPicture: false, showSpeaker: true, exerciseTypeRaw: type)
         case .wordToPicture:
             return QuestionFormat(showPicture: false, showSpeaker: false, exerciseTypeRaw: type)

@@ -106,7 +106,7 @@ enum AdaptiveEngine {
 
     /// Easiest-first ordering used when serving a confidence word.
     private static let typeEaseOrder: [ExerciseType] = [
-        .audioToLetter, .wordToPicture, .dragAndDrop, .keyboard
+        .wordToPicture, .dragAndDrop, .keyboard
     ]
 
     // MARK: - Signals
@@ -236,12 +236,11 @@ enum AdaptiveEngine {
             let family = siblings[e.answer.lowercased()] ?? []
             switch e.type {
             case .audioToLetter:
-                return true
+                return false // legacy decode-only case — never served
             case .wordToPicture:
-                let easier = family.filter { $0.type == .audioToLetter }
-                return easier.isEmpty || easier.contains { $0.correctAttempts > 0 }
+                return true
             case .keyboard, .dragAndDrop:
-                let easier = family.filter { $0.type == .audioToLetter || $0.type == .wordToPicture }
+                let easier = family.filter { $0.type == .wordToPicture }
                 return easier.isEmpty || easier.contains { $0.correctAttempts > 0 }
             }
         }
