@@ -16,6 +16,7 @@ import AVFoundation
 struct MainView: View {
     // MARK: - Data & Settings
     @Environment(\.modelContext) var modelContext
+    @Environment(\.scenePhase) var scenePhase
     @AppStorage("points") var points: Int = 0
     @AppStorage("pointsPerCorrectAnswer") var pointsPerCorrectAnswer: Int = 50
     @AppStorage("gameDifficulty") var gameDifficulty: String = PlayDifficulty.auto.rawValue
@@ -93,6 +94,12 @@ struct MainView: View {
     /// One-shot: after a mini-lesson, re-serve the same word as drag & drop
     /// (the easier input) so the lesson converts into an immediate win.
     @State var forceDragOnce = false
+    /// The app was backgrounded mid-word, so the word must be swapped before
+    /// play resumes — otherwise a child can say the word to speech-to-text in
+    /// another app and copy the spelling. See `replaceWordIfNeeded()`.
+    @State var needsWordReplacement = false
+    /// The parent challenge, or the settings flow behind it, is covering the game.
+    @State var isParentAreaOpen = false
 
     /// Auto difficulty is active (restricted practice always uses its own set).
     var isAutoMode: Bool {
@@ -202,6 +209,20 @@ struct MainView: View {
             .onChange(of: gameDifficulty) { _, _ in
                 generateNewActivity()
             }
+            .onChange(of: scenePhase) { _, phase in
+                switch phase {
+                case .background: noteAppLeft()
+                case .active: replaceWordIfNeeded()
+                default: break // .inactive also fires for Control Center etc.
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .protectedLinkOpened)) { _ in
+                isParentAreaOpen = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .protectedLinkClosed)) { _ in
+                isParentAreaOpen = false
+                replaceWordIfNeeded()
+            }
             .onReceive(NotificationCenter.default.publisher(for: .teachingDidStart)) { _ in
                 withAnimation(.easeOut(duration: 0.25)) {
                     isTeachingActive = true
@@ -214,7 +235,7 @@ struct MainView: View {
                       suggested === currentExercise else { return }
                 lessonExercise = suggested
             }
-            .sheet(isPresented: $showRewardSheet) {
+            .sheet(isPresented: $showRewardSheet, onDismiss: replaceWordIfNeeded) {
                 RewardView()
             }
             .fullScreenCover(item: $lessonExercise, onDismiss: handleLessonFinished) { exercise in

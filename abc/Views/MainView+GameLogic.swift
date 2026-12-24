@@ -90,7 +90,29 @@ extension MainView {
         childID = UUID()
     }
 
-    func generateNewActivity() {
+    /// The app went to the background. Solved words don't need replacing, and
+    /// a mini-lesson shows the spelling anyway, so neither counts.
+    func noteAppLeft() {
+        guard currentExercise != nil, !showSuccess, lessonExercise == nil else { return }
+        needsWordReplacement = true
+    }
+
+    /// Swap out a word the child left the app on. Waits while a sheet or
+    /// settings covers the game, because a fresh typing view speaks its word
+    /// and raises the keyboard; closing the cover calls this again. Leaving
+    /// isn't recorded as an attempt, so it never hurts the child's stats.
+    func replaceWordIfNeeded() {
+        // Don't check `scenePhase` here: sheet `onDismiss` closures can hold a
+        // stale copy of it, which silently skips the swap.
+        guard needsWordReplacement, !showRewardSheet, !isParentAreaOpen else { return }
+        generateNewActivity(avoiding: currentExercise?.answer)
+    }
+
+    /// - Parameter avoidedAnswer: a word not to serve again unless it's the
+    ///   only one left. Auto mode already avoids recently served words.
+    func generateNewActivity(avoiding avoidedAnswer: String? = nil) {
+        needsWordReplacement = false
+
         if isAutoMode {
             generateAutoActivity()
             return
@@ -104,36 +126,26 @@ extension MainView {
         }
 
         // Find the first module that still has incomplete exercises matching
-        // the active settings.
-        var foundModule = false
-        for (index, module) in pool.enumerated() {
-            if hasIncompleteExercises(in: module) {
-                currentModuleIndex = index
-                foundModule = true
-                break
-            }
+        // the active settings, preferring one with a word other than the
+        // avoided one.
+        let candidates = pool.map { module in
+            module.exercises.filter { !isExerciseCompleted($0) && matchesGameSettings($0) }
         }
-
-        if !foundModule {
+        func isAllowed(_ exercise: QuizExercise) -> Bool {
+            guard let avoidedAnswer else { return true }
+            return exercise.answer?.lowercased() != avoidedAnswer.lowercased()
+        }
+        guard let moduleIndex = candidates.firstIndex(where: { $0.contains(where: isAllowed) })
+                ?? candidates.firstIndex(where: { !$0.isEmpty }) else {
             currentModuleIndex = pool.count
             currentExercise = nil
             scoreForActivity = nil
             return
         }
+        currentModuleIndex = moduleIndex
 
-        guard currentModuleIndex < pool.count else {
-            currentExercise = nil
-            scoreForActivity = nil
-            return
-        }
-
-        let currentModule = pool[currentModuleIndex]
-
-        let incompleteExercises = currentModule.exercises.filter {
-            !isExerciseCompleted($0) && matchesGameSettings($0)
-        }
-
-        if let exercise = incompleteExercises.randomElement() {
+        let allowed = candidates[moduleIndex].filter(isAllowed)
+        if let exercise = (allowed.isEmpty ? candidates[moduleIndex] : allowed).randomElement() {
             withAnimation {
                 scoreForActivity = nil
                 currentExercise = exercise
@@ -249,13 +261,6 @@ extension MainView {
     var hasAnyMatchingExercises: Bool {
         activeModules.contains { module in
             module.exercises.contains { matchesGameSettings($0) }
-        }
-    }
-
-    // Helper to check if a module has incomplete exercises matching current game settings
-    private func hasIncompleteExercises(in module: QuizModule) -> Bool {
-        return module.exercises.contains {
-            !isExerciseCompleted($0) && matchesGameSettings($0)
         }
     }
 

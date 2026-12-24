@@ -468,6 +468,13 @@ struct KeyboardTypingView: View {
         // Only allow letters
         let filtered = String(uppercased.filter { $0.isLetter })
 
+        // A key press adds one letter; dictation (the keyboard's mic key) and
+        // paste insert a whole word. Reject those so the child has to spell.
+        if filtered.count > oldValue.count + 1 {
+            typedText = oldValue
+            return
+        }
+
         // In teaching mode, only accept the correct next letter so the child
         // builds the word one right letter at a time. Wrong keys are ignored.
         if assist.isTeaching {
