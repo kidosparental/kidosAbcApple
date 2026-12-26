@@ -726,7 +726,7 @@
 				CODE_SIGN_ENTITLEMENTS = abc/abc.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = F4BSZ5A7JP;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -790,7 +790,7 @@
 				CODE_SIGN_ENTITLEMENTS = abc/abc.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = F4BSZ5A7JP;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -851,7 +851,7 @@
 			buildSettings = {
 				BUILD_LIBRARY_FOR_DISTRIBUTION = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = F4BSZ5A7JP;
 				DYLIB_COMPATIBILITY_VERSION = 1;
 				DYLIB_CURRENT_VERSION = 8;
@@ -894,7 +894,7 @@
 			buildSettings = {
 				BUILD_LIBRARY_FOR_DISTRIBUTION = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = F4BSZ5A7JP;
 				DYLIB_COMPATIBILITY_VERSION = 1;
 				DYLIB_CURRENT_VERSION = 8;
@@ -938,7 +938,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = deviceActivityMonitor/deviceActivityMonitor.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = F4BSZ5A7JP;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = deviceActivityMonitor/Info.plist;
@@ -972,7 +972,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = deviceActivityMonitor/deviceActivityMonitor.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = F4BSZ5A7JP;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = deviceActivityMonitor/Info.plist;
@@ -1007,7 +1007,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = shieldAction/shieldAction.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = F4BSZ5A7JP;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = shieldAction/Info.plist;
@@ -1041,7 +1041,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = shieldAction/shieldAction.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = F4BSZ5A7JP;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = shieldAction/Info.plist;
@@ -1076,7 +1076,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = shieldConfiguration/shieldConfiguration.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = F4BSZ5A7JP;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = shieldConfiguration/Info.plist;
@@ -1110,7 +1110,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = shieldConfiguration/shieldConfiguration.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = F4BSZ5A7JP;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = shieldConfiguration/Info.plist;

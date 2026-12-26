@@ -1,0 +1,9 @@
+# macOS
+.DS_Store
+
+# Xcode personal window/tab state
+*.xcuserstate
+
+# Build output
+DerivedData/
+build/
